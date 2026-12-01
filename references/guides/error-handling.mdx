@@ -33,9 +33,9 @@ Ces erreurs surviennent lors de l'appel de création d'un contrat.
 
 | Code | Message API | Description |
 |------|------------|-------------|
-| 1000 | `The start_date cannot be in the past.` | La date de début doit être dans le futur. |
-| 1001 | `The end_date cannot be earlier than the start_date.` | La date de fin doit être postérieure à la date de début. |
-| 1002 | `The duration of the contract is invalid.` | Vérifiez que la durée respecte les limites du type de contrat. |
+| 1000 | `The start_date cannot be in the past.` | La date de début doit être dans le futur. Sur `PATCH /v2/contracts/{cid}`, la `start_date` à la racine est acceptée jusqu'à 30 minutes dans le passé ; au-delà, ce code est rendu à part, avant le 1344. |
+| 1001 | `The end_date cannot be earlier than the start_date.` | La date de fin doit être postérieure à la date de début.<SinceVersion v="2026-11-13"> Sur `PATCH /v2/contracts/{cid}`, pour la fin du contrat : règle du [1344](#refus-des-dates-de-fin-1344).</SinceVersion> |
+| 1002 | `The duration of the contract is invalid.` | Vérifiez que la durée respecte les limites du type de contrat.<SinceVersion v="2026-11-13"> Sur `PATCH /v2/contracts/{cid}`, pour la fin du contrat et pour une `start_date` à la racine qui change sa durée : règle de l'entrée `contract` du [1344](#refus-des-dates-de-fin-1344).</SinceVersion><UntilVersion v="2026-11-12"> Sur `PATCH /v2/contracts/{cid}`, pour une `start_date` à la racine envoyée sans `end_date` à la racine, ce code est rendu avant le 1050 et le 1000.</UntilVersion> |
 | 1003 | `You do not have permissions to create this type of contract.` | Votre compte n'a pas les droits pour ce type de contrat. |
 | 1004 | `The contract type is invalid.` | Le `contract_type` fourni n'existe pas. |
 | 1005 | `An end_date is required.` | Le champ `end_date` est obligatoire. |
@@ -54,7 +54,7 @@ Ces erreurs surviennent lors de l'appel de création d'un contrat.
 | 1018 | `Options for breakage and theft are required to create a contract.` | Les options casse/vol sont manquantes. |
 | 1019 | `Options for breakage and theft are required to create a contract.` | Les options casse/vol sont manquantes (variante). |
 | 1020 | `Options for breakage and theft are required to create a contract, including whether the insured is a company or an individual.` | Spécifiez les options casse/vol et le type d'assuré. |
-| 1021 | `The end_date cannot be in the past.` | La date de fin doit être dans le futur. |
+| 1021 | `The end_date cannot be in the past.` | La date de fin doit être dans le futur.<SinceVersion v="2026-11-13"> Sur `PATCH /v2/contracts/{cid}`, ce refus est une règle du [1344](#refus-des-dates-de-fin-1344), avec une marge de 30 minutes dans le passé.</SinceVersion><UntilVersion v="2026-11-12"> Sur `PATCH /v2/contracts/{cid}`, une fin du contrat à la racine à −2 minutes est refusée en 1021, sans marge.</UntilVersion> |
 | 1022 | `For special cases, please contact Tulip.` | Ce cas particulier nécessite une intervention manuelle de Tulip. |
 
 ---
@@ -65,12 +65,12 @@ Ces erreurs surviennent lors de la mise à jour d'un contrat existant.
 
 | Code | Message API | Description |
 |------|------------|-------------|
-| 1050 | `The contract started more than 4 hours ago.` | Un contrat ne peut plus être modifié 4 heures après son début. |
+| 1050 | `The contract started more than 4 hours ago.` | La date de début d'un contrat ne peut plus être modifiée 4 heures après son début : toute `start_date` envoyée à la racine est refusée, quelle que soit la date envoyée, même quand chaque produit envoie aussi son début. Erreur à part, rendue avant le 1344. |
 | 1051 | `The contract does not exist.` | L'identifiant de contrat fourni est introuvable. |
-| 1052 | `The contract is not open.` | Seuls les contrats au statut `open` peuvent être modifiés. |
+| 1052 | `The contract is not open.` | Le contrat n'est pas ouvert. Un contrat `closed` depuis moins de 2 heures accepte encore la modification de sa date de fin<SinceVersion v="2026-11-13">, et celle de ses produits quand `products` ne contient que des `end_date` : une fin de produit qui dépasse la fin du contrat le rouvre</SinceVersion><UntilVersion v="2026-11-12"> ; un `PATCH` qui cite `products` y est refusé en 1052</UntilVersion>. Une `start_date`, à la racine ou d'un produit, y est refusée en 1052. Au-delà de 2 heures, ce code est retourné. Il passe toujours avant le 1344 et le 99888 (voir l'ordre des refus ci-dessous). |
 
 <Callout type="info">
-La fenêtre de modification d'un contrat est de **4 heures** après la date de début. Passé ce délai, le code 1050 sera retourné.
+La fenêtre de modification de la **date de début** du contrat est de **4 heures** après celle-ci. Passé ce délai, le code 1050 sera retourné. La date de fin du contrat et celle de ses produits restent modifiables : voir [Terminer un produit](/docs/concepts/contract-lifecycle#terminer-un-produit).<SinceVersion v="2026-11-13"> Le début d'un produit a sa propre fenêtre de 4 heures, comptée depuis son début initial (règle du 1344) : voir [Modifier le début d'un produit](/docs/concepts/contract-lifecycle#modifier-le-début-dun-produit).</SinceVersion>
 </Callout>
 
 ---
@@ -161,26 +161,102 @@ Le code **1220** est partagé par plusieurs types de produits (vélo, sports d'h
 
 ---
 
-### Produits dans un contrat — Modification (1330–1343)
+### Produits dans un contrat — Modification (1330–1344)
 
 Erreurs lors de la mise à jour d'un produit rattaché à un contrat.
 
 | Code | Message API | Description |
 |------|------------|-------------|
 | 1330 | `The cpid does not exist` | L'identifiant produit-contrat (`cpid`) est introuvable. |
-| 1331 | `The product status is not allowed` | Le statut actuel du produit ne permet pas cette modification. |
+| 1331 | `The product status is not allowed` | Le statut actuel du produit ne permet pas cette modification. Pour une date de fin, un produit `terminated` est refusé par une règle du 1344<UntilVersion v="2026-11-12"> ; un produit `cancel` ou `has_been_replaced` est refusé en 1331, ainsi que la fin d'un produit déjà `closed` (rejeu ou correction). Pour une date de début, un produit qui n'est ni `open` ni `terminated` est refusé en 1331</UntilVersion><SinceVersion v="2026-11-13">, comme un produit `cancel` ou `has_been_replaced`. La fin d'un produit déjà `closed` est acceptée pendant les 2 heures qui suivent sa fin, puis refusée par une règle du 1344. Un début envoyé seul (et différent de l'actuel) est contrôlé par le 1344</SinceVersion>. `{ start_date, end_date }` sur un produit `closed`, `cancel` ou `has_been_replaced` est refusé en 1331, avant le 1344. |
 | 1332 | `user_name cannot be empty` | Le champ `user_name` ne peut pas être vide. |
 | 1333 | `internal_id cannot be empty` | Le champ `internal_id` ne peut pas être vide. |
 | 1334 | `product_marked cannot be empty` | Le champ `product_marked` ne peut pas être vide. |
 | 1335 | `product_marked must be a string` | Le champ `product_marked` doit être une chaîne de caractères. |
 | 1336 | `user_name must be a string` | Le champ `user_name` doit être une chaîne de caractères. |
 | 1337 | `internal_id must be a string` | Le champ `internal_id` doit être une chaîne de caractères. |
-| 1338 | `You are not authorized to update the start_date or end_date` | Votre compte n'a pas les droits pour modifier les dates du produit. |
-| 1339 | `The start_date cannot be earlier than the contract's start_date` | La date de début du produit ne peut pas précéder celle du contrat. |
-| 1340 | `The start_date cannot be later than the contract's end_date` | La date de début du produit ne peut pas dépasser la date de fin du contrat. |
-| 1341 | `The end_date cannot be earlier than the contract's start_date` | La date de fin du produit ne peut pas précéder la date de début du contrat. |
-| 1342 | `The end_date cannot be later than the contract's end_date` | La date de fin du produit ne peut pas dépasser celle du contrat. |
-| 1343 | `The start_date cannot be later than the product's start_date` | La nouvelle date de début ne peut pas être postérieure à la date de début actuelle du produit. |
+| 1338 | `You are not authorized to update the start_date or end_date` | Une date de fin est envoyée avec un remplacement de produit (`user_name`, `product_marked` ou `internal_id`) : terminez le produit dans un appel à part.<UntilVersion v="2026-11-12"> Votre compte n'a pas les droits pour modifier la date de début du produit (`products.{cpid}.start_date`). Pour une clé partenaire, la fin du contrat et une fin de produit plus tardive sont envoyées dans le même appel.</UntilVersion> |
+| 1339 | `The start_date cannot be earlier than the contract's start_date` | <UntilVersion v="2026-11-12">La date de début du produit ne peut pas précéder celle du contrat.</UntilVersion><SinceVersion v="2026-11-13">Non rendu par `PATCH /v2/contracts/{cid}` : un début avant celui du contrat est accepté, et le contrat commence à ce début.</SinceVersion> |
+| 1340 | `The start_date cannot be later than the contract's end_date` | <UntilVersion v="2026-11-12">La date de début du produit ne peut pas dépasser la date de fin du contrat.</UntilVersion><SinceVersion v="2026-11-13">Non rendu par `PATCH /v2/contracts/{cid}` : le début est contrôlé par rapport à la fin du produit, règle du [1344](#refus-des-dates-de-fin-1344).</SinceVersion> |
+| 1341 | `The end_date cannot be earlier than the contract's start_date` | <UntilVersion v="2026-11-12">La fin d'un produit est avant le début du contrat.</UntilVersion><SinceVersion v="2026-11-13">Non rendu par `PATCH /v2/contracts/{cid}` : règle du [1344](#refus-des-dates-de-fin-1344), évaluée sur le début d'origine du contrat, avec la règle « fin après le début » du produit quand elle s'applique.</SinceVersion> |
+| 1342 | `The end_date cannot be later than the contract's end_date` | <UntilVersion v="2026-11-12">Sur `PATCH /v2/contracts/{cid}`, la fin d'un produit est après la fin du contrat (celle envoyée à la racine dans le même appel, sinon l'actuelle).</UntilVersion><SinceVersion v="2026-11-13">Non rendu par `PATCH /v2/contracts/{cid}` : une fin de produit après la fin du contrat prolonge le contrat ; seule une fin postérieure à la fin du contrat envoyée dans le même appel est refusée, par une règle du [1344](#refus-des-dates-de-fin-1344).</SinceVersion> |
+| 1343 | `The start_date cannot be later than the product's start_date` | <UntilVersion v="2026-11-12">Le début du produit ne peut pas être avancé avant son début actuel.</UntilVersion><SinceVersion v="2026-11-13">Non rendu par `PATCH /v2/contracts/{cid}` : un début avancé est accepté jusqu'à 30 minutes dans le passé, règle du [1344](#refus-des-dates-de-fin-1344) au-delà.</SinceVersion> |
+| 1344 | `The call was refused: see products.` | Une ou plusieurs dates de l'appel sont refusées (<UntilVersion v="2026-11-12">dates de fin des produits</UntilVersion><SinceVersion v="2026-11-13">dates de fin et de début des produits, fin du contrat, durée d'un contrat dont le début change</SinceVersion>) ; le détail par produit est dans `error.products`. Voir ci-dessous. |
+
+#### Refus des dates de fin (1344)
+
+<UntilVersion v="2026-11-12">Sur `PATCH /v2/contracts/{cid}`, les refus de dates de fin d'un produit (`products.{cpid}.end_date` : marge de 30 minutes, durée du type, date illisible, produit `terminated`) sont rendus dans **une seule erreur 1344**. La fin du contrat à la racine garde ses propres codes (1021, 1001, 1002). L'appel est refusé en entier et rien n'est enregistré. `error.products` contient une entrée par produit refusé, avec toutes ses règles enfreintes :</UntilVersion><SinceVersion v="2026-11-13">Sur `PATCH /v2/contracts/{cid}`, tous les refus de dates de l'appel sont rendus dans **une seule erreur 1344** : fin et début des produits, fin du contrat à la racine, durée d'un contrat dont la `start_date` à la racine change. Un appel qui mêle des refus du contrat et des produits renvoie un seul 1344. L'appel est refusé en entier et rien n'est enregistré. `error.products` contient une entrée par produit refusé, avec toutes ses règles enfreintes, plus une entrée `contract` quand la fin ou la durée du contrat est refusée :</SinceVersion>
+
+```json
+{
+  "status": "error",
+  "type": "bad_request",
+  "message": "bad request",
+  "execution_id": "1234567890",
+  "error": {
+    "code": 1344,
+    "message": "The call was refused: see products.",
+    "products": [
+      {
+        "product": "cpE",
+        "rules": ["The end_date of product cpE cannot be more than 30 minutes in the past."]
+      }
+    ]
+  }
+}
+```
+
+`rules` est une liste de messages, **sans code** : une règle de durée (minimum ou maximum du type de contrat) est le seul message préfixé, par `1002:`.<UntilVersion v="2026-11-12"> La fin du contrat à la racine est refusée en 1021, 1001 ou 1002, et un produit en 1341, 1342 ou 1331 ; une `start_date` à la racine hors des bornes du type est refusée en 1002.</UntilVersion><SinceVersion v="2026-11-13"> Ce `PATCH` ne renvoie donc pas 1021, 1001, 1002, 1341 ni 1342 pour une date de fin, ni 1331 pour un produit `cancel` ou `has_been_replaced` : chacun est une règle du 1344. Une fin de produit après la fin du contrat prolonge le contrat, et n'est refusée qu'après une fin du contrat envoyée dans le même appel.</SinceVersion>
+
+<UntilVersion v="2026-11-12">
+
+À la version de base 2026-11-12, le 1344 ne rend que les refus d'une **fin de produit** ; la fin du contrat à la racine garde 1021, 1001 et 1002, et 1341, 1342, 1331, 1338, 1339, 1340 et 1343 restent rendus à part. Règles du 1344 à cette version :
+
+| Cas | Entrée | Règle (message) |
+|-----|--------|-----------------|
+| Fin d'un produit plus de 30 minutes dans le passé | `<cpid>` | `The end_date of product <cpid> cannot be more than 30 minutes in the past.` |
+| Durée d'un produit hors des bornes de son type | `<cpid>` | `1002: product <cpid> would last less than the 1-month minimum of a LMD.` (ou `more than the … maximum`) |
+| Produit `terminated` | `<cpid>` | `Product <cpid> is terminated and cannot be modified.` |
+
+</UntilVersion>
+
+<SinceVersion v="2026-11-13">
+
+Le 1344 rend aussi les refus du **début d'un produit** (`products.{cpid}.start_date`), qui remplacent 1339, 1340 et 1343. Voir [Modifier le début d'un produit](/docs/concepts/contract-lifecycle#modifier-le-début-dun-produit).
+
+| Ancien code | Cas | Entrée | Règle (message) |
+|-------------|-----|--------|-----------------|
+| 1021 | `end_date` à la racine plus de 30 minutes dans le passé | `contract` | `The end_date of the contract cannot be more than 30 minutes in the past.` |
+| 1001 | Fin du contrat pas après son début | `contract` | `The end_date of the contract must be after its start_date.` |
+| 1002 | Durée du contrat hors des bornes de son type | `contract` | `1002: the contract would last less than the 1-month minimum of a LMD.` (ou `more than the … maximum`) |
+| 1341 | Fin d'un produit pas après son début | `<cpid>` | `The end_date of product <cpid> must be after its start_date.` |
+| 1342 | Fin d'un produit après la fin du contrat envoyée à la racine dans le même appel (sans fin envoyée à la racine, une fin plus tardive prolonge le contrat) | `<cpid>` | `The end_date of product <cpid> cannot be later than the contract's end_date.` |
+| 1331 | Fin d'un produit `cancel` (ou `has_been_replaced`) | `<cpid>` | `Product <cpid> is cancel and its end_date cannot be modified.` (le statut du produit dans le message) |
+| — (nouveau) | Fin d'un produit plus de 30 minutes dans le passé | `<cpid>` | `The end_date of product <cpid> cannot be more than 30 minutes in the past.` |
+| — (nouveau) | Durée d'un produit hors des bornes de son type | `<cpid>` | `1002: product <cpid> would last less than the 1-month minimum of a LMD.` (ou `more than the … maximum`) |
+| — (nouveau) | Produit `terminated` | `<cpid>` | `Product <cpid> is terminated and cannot be modified.` |
+| — (nouveau) | Fin du contrat à la racine et fin de produit contradictoires | `<cpid>` | `The end_date of product <cpid> conflicts with the contract end_date.` |
+| 1341 | Fin d'un produit qui ne tombe pas après le début d'origine du contrat (avec la règle « after its start_date » quand elle s'applique) | `<cpid>` | `The end_date of product <cpid> must be after the original start_date of the contract (<date>).` |
+| — (nouveau) | Fin du contrat à la racine qui ne tombe pas après le début d'origine du contrat | `contract` | `The end_date of the contract must be after the original start_date of the contract (<date>).` |
+| — (nouveau) | Début avancé d'un produit sur un contrat à l'ancienne tarification (V1), sur le produit ou à la racine (une entrée par produit avancé) | `<cpid>` | `The start_date of product <cpid> cannot be moved earlier: the contract uses the legacy pricing (V1).` |
+| 1002 | Durée du contrat dont la `start_date` à la racine change, hors des bornes de son type | `contract` | `1002: the contract would last more than the 12-month maximum of a LMD.` (ou `less than the … minimum`) |
+| 1343 | Début d'un produit plus de 30 minutes dans le passé | `<cpid>` | `The start_date of product <cpid> cannot be more than 30 minutes in the past.` |
+| 1340 (contrôlé sur la fin du contrat) | Début d'un produit pas avant sa fin | `<cpid>` | `The start_date of product <cpid> must be before its end_date.` |
+| 1331 | Début d'un produit `closed`, envoyé seul | `<cpid>` | `The start_date of product <cpid> cannot be modified: the product is closed.` (`cancel` ou `has_been_replaced` : `Product <cpid> is cancel and its start_date cannot be modified.`, le statut dans le message) |
+| — (nouveau) | Début d'un produit commencé repoussé plus de 4 heures après son début initial | `<cpid>` | `The start_date of product <cpid> cannot be moved later more than 4 hours after its initial start_date.` |
+| — (nouveau) | `start_date` à la racine et début différent du seul produit du contrat | `<cpid>` | `The start_date of product <cpid> conflicts with the contract start_date.` |
+| 1331 | Fin d'un produit `closed` depuis plus de 2 heures | `<cpid>` | `Product <cpid> is closed for more than 2 hours and its end_date cannot be modified.` |
+| — (nouveau) | Durée d'un produit dont le début change, hors des bornes de son type | `<cpid>` | `1002: product <cpid> would last less than the 12-month minimum of a LLD.` (ou `more than the … maximum`) |
+
+</SinceVersion>
+
+Restent à part : **1052** (contrat fermé depuis plus de 2 heures), **1050** (`start_date` à la racine, contrat commencé depuis plus de 4 heures), **1000** (`start_date` à la racine plus de 30 minutes dans le passé), **1330** (produit absent du contrat), **1338** (date de fin envoyée avec un remplacement de produit<UntilVersion v="2026-11-12"> ; aussi le début d'un produit</UntilVersion>) et **99888** (quota). Le 1331 reste retourné pour les autres champs d'un produit dont le statut ne permet pas la modification, et pour `{ start_date, end_date }` sur un produit `closed`, `cancel` ou `has_been_replaced`.<SinceVersion v="2026-11-13"> Un produit `closed` accepte une nouvelle date de fin pendant les 2 heures qui suivent sa fin.</SinceVersion><UntilVersion v="2026-11-12"> Une nouvelle date de fin d'un produit `closed` est refusée en 1331.</UntilVersion>
+
+**Ordre des refus.** Les refus d'un `PATCH /v2/contracts/{cid}` sont contrôlés dans cet ordre, et seul le premier est rendu : **1052** ; <UntilVersion v="2026-11-12">**1002** de la `start_date` à la racine (envoyée sans `end_date` à la racine) ; </UntilVersion>**1050** ; **1000** ; **1331** d'un produit qui envoie `start_date` alors que son statut ne le permet pas<SinceVersion v="2026-11-13"> (un début envoyé seul et différent de l'actuel est contrôlé par le 1344)</SinceVersion> ; **1344** ; **99888**. Le 1052 passe toujours avant le 1344 et le 99888 ; sur un contrat refusé en 1052, une `start_date` à la racine peut être refusée par son propre contrôle (<UntilVersion v="2026-11-12">1002, </UntilVersion>1050 ou 1000) à la place du 1052. Le 1344 passe avant les autres contrôles des champs du corps : quand un appel contient à la fois un refus de dates et une erreur sur un autre champ du contrat ou de ses produits, seul le 1344 est rendu. Il masque notamment **1150**, **1151**, **1330**, **1331** (hors produit qui envoie `start_date`), **1332** à **1337**, **1338** et **1339** à **1343**, ainsi que les erreurs des autres champs envoyés (par exemple **1109**, **1410**). L'appel est refusé de toute façon, seul le code change ; une fois les dates corrigées, l'autre code est rendu s'il s'applique encore.
+
+<Callout type="info">
+**Que faire après un 1344** — Marge de 30 minutes dépassée : renvoyez une date acceptée (par exemple maintenant), sans `DELETE`. Durée sous le minimum du type (message `1002: … minimum …`) : résiliez le produit par `DELETE` avec `end_date` (statut `terminated`), à une date après le début du contrat, plus de 4 heures après lui, et avant sa fin. Durée au-dessus du maximum (`1002: … maximum …`) : renvoyez une date dans la durée maximale. <SinceVersion v="2026-11-13">Produit fermé depuis plus de 2 heures, ou début repoussé plus de 4 heures après le début initial du produit : contactez le support Tulip ; pour changer de produit, ajoutez le nouveau produit puis retirez l'ancien. </SinceVersion>Détails : [Terminer un produit](/docs/concepts/contract-lifecycle#terminer-un-produit)<SinceVersion v="2026-11-13"> et [Prolonger un produit, modifier son début](/docs/concepts/contract-lifecycle#prolonger-un-produit-modifier-son-début)</SinceVersion>.
+</Callout>
 
 ---
 
@@ -362,8 +438,33 @@ Ces erreurs sont dans le contexte de l'API Claims (différent des codes contrats
 | 9003 | `User is not authorized for this API key` | L'utilisateur (`userId`) n'est pas autorisé pour cette clé API. |
 
 <Callout type="warn">
-Les codes d'erreur **sinistres** (1000–9003) sont dans un namespace distinct des codes contrats (1000–1052). Le contexte d'appel (endpoint `/claims` vs `/contracts`) détermine quelle plage s'applique.
+Les codes d'erreur **sinistres** (1000–3008, 9001–9003) sont dans un namespace distinct des codes contrats. Le contexte d'appel (endpoint `/claims` vs `/contracts`) détermine quelle plage s'applique.
 </Callout>
+
+---
+
+### Version de l'API (6000)
+
+Cette erreur ne survient que sur un appel contrats (`/v2/contracts`) qui envoie l'en-tête `Tulip-Version`. Sans en-tête, il n'y a jamais d'erreur de version. Les autres routes ignorent l'en-tête, même invalide. Voir [Versions de l'API](/docs/guides/api-versions).
+
+| Code | Message API | Description |
+|------|------------|-------------|
+| 6000 | `Unknown API version` | La valeur de l'en-tête Tulip-Version n'est pas une version publiée. |
+
+Le refus est une réponse `400`, dans la forme habituelle des refus de l'API contrats :
+
+```json
+{
+  "status": "error",
+  "type": "bad_request",
+  "message": "bad request",
+  "error": {
+    "code": 6000,
+    "message": "Unknown API version"
+  },
+  "execution_id": "..."
+}
+```
 
 ---
 
@@ -372,7 +473,7 @@ Les codes d'erreur **sinistres** (1000–9003) sont dans un namespace distinct d
 | Code | Message API | Description |
 |------|------------|-------------|
 | 98888 | `You do not have permissions.` | Votre compte n'a pas les droits nécessaires pour cette action. Vérifiez les permissions associées à votre clé API. |
-| 99888 | `The limit has been reached. You cannot perform this action. Please contact support.` | Vous avez atteint la limite autorisée (rate limit ou quota). Contactez le support Tulip. |
+| 99888 | `The limit has been reached. You cannot perform this action. Please contact support.` | Vous avez atteint la limite autorisée (rate limit ou quota). Contactez le support Tulip. Un `PATCH` qui raccourcit la fin d'un produit compte dans le quota de résiliation de produits, comme le `DELETE` (voir [Quota](/docs/concepts/contract-lifecycle#quota)). |
 
 <Callout type="warn">
 Le code **99888** indique un dépassement de quota. Ce n'est pas une erreur transitoire : il faut contacter le support pour augmenter vos limites.

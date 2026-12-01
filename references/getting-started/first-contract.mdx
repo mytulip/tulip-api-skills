@@ -273,7 +273,7 @@ Ajoutez `"test": true` dans le corps de la requête pour créer un **contrat de 
 ## Points d'attention
 
 <Callout type="warn">
-**Fenêtre de modification de 4 heures** — Après 4 heures suivant la `start_date`, les champs `start_date` et `end_date` ne peuvent plus être modifiés. Dans cette même fenêtre, la suppression du contrat produit une annulation (`cancel`). Après, elle produit une résiliation (`terminated`) qui nécessite un champ `reason`. Assurez-vous que les informations sont correctes dès la création.
+**Fenêtre de modification de 4 heures** — Après 4 heures suivant la `start_date`, le champ `start_date` ne peut plus être modifié. Dans cette même fenêtre, la suppression du contrat produit une annulation (`cancel`). Après, elle produit une résiliation (`terminated`) qui nécessite un champ `reason`. La date de fin du contrat et celle de chaque produit restent modifiables par `PATCH`, jusqu'à 30 minutes dans le passé : pour enregistrer le retour d'un produit, voir [Terminer un produit](/docs/concepts/contract-lifecycle#terminer-un-produit).
 </Callout>
 
 <Callout type="warn">

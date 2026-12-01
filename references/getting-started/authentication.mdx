@@ -37,6 +37,24 @@ const response = await fetch('https://api.mytulip.io/v2/contracts', {
 });
 ```
 
+## Version de l'API
+
+Votre clé porte une version datée de l'API. Toutes les clés sont à la version de base, 2026-11-12, le comportement actuel de l'API. Sur un appel contrats, l'en-tête optionnel `Tulip-Version` remplace la version de la clé pour cet appel seulement :
+
+```bash
+curl -X GET https://api.mytulip.io/v2/contracts \
+  -H "key: votre-cle-api" \
+  -H "Tulip-Version: 2026-11-12"
+```
+
+Sans en-tête, l'appel suit la version de la clé. Une valeur qui n'est pas une version publiée est refusée en `400` :
+
+| Code | Message API | Description |
+|------|------------|-------------|
+| 6000 | Unknown API version | La valeur de l'en-tête Tulip-Version n'est pas une version publiée. |
+
+Voir [Versions de l'API](/docs/guides/api-versions).
+
 ## Erreurs d'authentification
 
 | Code | Message | Cause |

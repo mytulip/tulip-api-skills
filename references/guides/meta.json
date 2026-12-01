@@ -5,6 +5,7 @@
     "error-handling",
     "b2b-vs-b2c",
     "testing-sandbox",
+    "api-versions",
     "migration-guide"
   ]
 }

@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Tulip API",
-    "version": "v2"
+    "version": "2026-11-12"
   },
   "tags": [
     {
@@ -596,6 +596,9 @@
         "description": "Cet endpoint permet de récupérer un ensemble de contrats",
         "parameters": [
           {
+            "$ref": "#/components/parameters/ApiVersionHeader"
+          },
+          {
             "name": "uid",
             "in": "query",
             "required": true,
@@ -694,7 +697,14 @@
                       ]
                     },
                     "error": {
-                      "$ref": "#/components/schemas/Error1051"
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/Error1051"
+                        },
+                        {
+                          "$ref": "#/components/schemas/Error6000"
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -723,6 +733,9 @@
         "summary": "Créer un contrat",
         "description": "Cet endpoint permet de créer un contrat. Si le paramètre preview est à true, ceci ne créera pas le contrat mais retournera un contrat prévisualisé.",
         "parameters": [
+          {
+            "$ref": "#/components/parameters/ApiVersionHeader"
+          },
           {
             "name": "preview",
             "in": "query",
@@ -972,6 +985,9 @@
                         },
                         {
                           "$ref": "#/components/schemas/Error99888"
+                        },
+                        {
+                          "$ref": "#/components/schemas/Error6000"
                         }
                       ]
                     }
@@ -1101,7 +1117,11 @@
         "operationId": "bulkAutomaticRenewals",
         "summary": "Actions en masse sur les renouvellements automatiques",
         "description": "Cet endpoint permet d'effectuer des actions en masse sur les renouvellements automatiques de tous vos contrats : ajouter, refuser, activer/désactiver les notifications.",
-        "parameters": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ApiVersionHeader"
+          }
+        ],
         "responses": {
           "200": {
             "description": "Réponse lors d'actions en masse sur les renouvellements automatiques",
@@ -1170,6 +1190,9 @@
                         },
                         {
                           "$ref": "#/components/schemas/Error99888"
+                        },
+                        {
+                          "$ref": "#/components/schemas/Error6000"
                         }
                       ]
                     }
@@ -1212,6 +1235,9 @@
         "summary": "Récupérer un contrat",
         "description": "Cet endpoint permet de récupérer un contrat",
         "parameters": [
+          {
+            "$ref": "#/components/parameters/ApiVersionHeader"
+          },
           {
             "name": "contractId",
             "in": "path",
@@ -1280,7 +1306,14 @@
                       ]
                     },
                     "error": {
-                      "$ref": "#/components/schemas/Error1051"
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/Error1051"
+                        },
+                        {
+                          "$ref": "#/components/schemas/Error6000"
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -1309,6 +1342,9 @@
         "summary": "Résiler un contrat",
         "description": "Cet endpoint permet de résilier ou annuler un contrat. Si le paramètre preview est à true, ceci ne résiliera pas le contrat mais retournera un contrat prévisualisé.\n\nSi le contrat a démarré depuis peu, il sera annulé.",
         "parameters": [
+          {
+            "$ref": "#/components/parameters/ApiVersionHeader"
+          },
           {
             "name": "preview",
             "in": "query",
@@ -1410,6 +1446,9 @@
                         },
                         {
                           "$ref": "#/components/schemas/Error99888"
+                        },
+                        {
+                          "$ref": "#/components/schemas/Error6000"
                         }
                       ]
                     }
@@ -1448,8 +1487,11 @@
       "patch": {
         "operationId": "updateContract",
         "summary": "Mettre à jour un contrat",
-        "description": "Cet endpoint permet de mettre à jour un contrat. Si le paramètre preview est à true, ceci ne mettra pas à jour le contrat mais retournera un contrat prévisualisé.",
+        "description": "Cet endpoint permet de mettre à jour un contrat. Si le paramètre preview est à true, ceci ne mettra pas à jour le contrat mais retournera un contrat prévisualisé.\n\nPour terminer un produit, envoyez `products.{cpid}.end_date` : seul ce produit change. La date peut être jusqu'à 30 minutes dans le passé ; au-delà, l'appel est refusé en entier, sans ajustement. Elle ne dépasse pas la fin du contrat (refus **1342**). Quand le dernier produit se termine, le contrat passe en `closed` et est facturé sur sa durée réelle, jamais annulé. Les refus de dates d'une fin de produit sont rendus en une seule erreur **1344** qui cite chaque produit refusé et toutes ses règles enfreintes ; rien n'est enregistré.\n\nLa fin du contrat à la racine garde ses propres refus : **1021** (fin dans le passé, sans marge), **1001** et **1002**. Le début d'un produit (`products.{cpid}.start_date`) est réservé (**1338**), et la fin d'un produit `closed` est refusée (**1331**). La réponse donne les dates et le statut de chaque produit. Règles complètes : Cycle de vie des contrats, section « Terminer un produit ».",
         "parameters": [
+          {
+            "$ref": "#/components/parameters/ApiVersionHeader"
+          },
           {
             "name": "preview",
             "in": "query",
@@ -1610,6 +1652,9 @@
                           "$ref": "#/components/schemas/Error1343"
                         },
                         {
+                          "$ref": "#/components/schemas/Error1344"
+                        },
+                        {
                           "$ref": "#/components/schemas/Error1407"
                         },
                         {
@@ -1626,6 +1671,9 @@
                         },
                         {
                           "$ref": "#/components/schemas/Error99888"
+                        },
+                        {
+                          "$ref": "#/components/schemas/Error6000"
                         }
                       ]
                     }
@@ -1653,6 +1701,16 @@
                 "$ref": "#/components/schemas/UpdateContractRequest"
               },
               "examples": {
+                "Exemple de fin d'un produit du contrat": {
+                  "summary": "Exemple de fin d'un produit du contrat",
+                  "value": {
+                    "products": {
+                      "CJdopABoiu3Dhiosu": {
+                        "end_date": "2025-01-01T12:45:00.000Z"
+                      }
+                    }
+                  }
+                },
                 "Exemple de swap d'un produit du contrat": {
                   "summary": "Exemple de swap d'un produit du contrat",
                   "value": {
@@ -1689,6 +1747,9 @@
         "summary": "Créer un renouvellement automatique",
         "description": "Cet endpoint permet de créer ou configurer un renouvellement automatique (tacite reconduction) pour un contrat. Le contrat doit être ouvert.",
         "parameters": [
+          {
+            "$ref": "#/components/parameters/ApiVersionHeader"
+          },
           {
             "name": "contractId",
             "in": "path",
@@ -1772,6 +1833,9 @@
                         },
                         {
                           "$ref": "#/components/schemas/Error99888"
+                        },
+                        {
+                          "$ref": "#/components/schemas/Error6000"
                         }
                       ]
                     }
@@ -1814,6 +1878,9 @@
         "summary": "Récupérer le renouvellement automatique actif",
         "description": "Cet endpoint permet de récupérer le renouvellement automatique actuellement actif pour un contrat.",
         "parameters": [
+          {
+            "$ref": "#/components/parameters/ApiVersionHeader"
+          },
           {
             "name": "contractId",
             "in": "path",
@@ -1891,6 +1958,9 @@
                         },
                         {
                           "$ref": "#/components/schemas/Error98888"
+                        },
+                        {
+                          "$ref": "#/components/schemas/Error6000"
                         }
                       ]
                     }
@@ -1923,6 +1993,9 @@
         "summary": "Récupérer un renouvellement automatique",
         "description": "Cet endpoint permet de récupérer un renouvellement automatique spécifique par son identifiant.",
         "parameters": [
+          {
+            "$ref": "#/components/parameters/ApiVersionHeader"
+          },
           {
             "name": "contractId",
             "in": "path",
@@ -2008,6 +2081,9 @@
                         },
                         {
                           "$ref": "#/components/schemas/Error98888"
+                        },
+                        {
+                          "$ref": "#/components/schemas/Error6000"
                         }
                       ]
                     }
@@ -2038,6 +2114,9 @@
         "summary": "Mettre à jour un renouvellement automatique",
         "description": "Cet endpoint permet de modifier un renouvellement automatique. Seuls les champs use_notification, rejected et duration_months sont modifiables. Le contrat doit être ouvert et le renouvellement ne doit pas avoir été déjà appliqué.",
         "parameters": [
+          {
+            "$ref": "#/components/parameters/ApiVersionHeader"
+          },
           {
             "name": "contractId",
             "in": "path",
@@ -2171,6 +2250,9 @@
                         },
                         {
                           "$ref": "#/components/schemas/Error99888"
+                        },
+                        {
+                          "$ref": "#/components/schemas/Error6000"
                         }
                       ]
                     }
@@ -2213,6 +2295,9 @@
         "summary": "Lister les renouvellements automatiques",
         "description": "Cet endpoint permet de récupérer l'historique de tous les renouvellements automatiques d'un contrat.",
         "parameters": [
+          {
+            "$ref": "#/components/parameters/ApiVersionHeader"
+          },
           {
             "name": "contractId",
             "in": "path",
@@ -2290,6 +2375,9 @@
                         },
                         {
                           "$ref": "#/components/schemas/Error98888"
+                        },
+                        {
+                          "$ref": "#/components/schemas/Error6000"
                         }
                       ]
                     }
@@ -2316,12 +2404,198 @@
         ]
       }
     },
+    "/contracts/{contractId}/documents/{docName}": {
+      "get": {
+        "operationId": "getContractDocument",
+        "summary": "Récupérer un document d'un contrat",
+        "description": "Cet endpoint renvoie un lien de téléchargement temporaire vers un document d'assurance du contrat, au format PDF. Aucun autre paramètre : l'assureur est déduit du contrat.\n\nAvec `docName=insurance-certificate`, il renvoie l'attestation d'assurance ; avec `docName=particular-conditions`, les conditions particulières. Le document est régénéré à chaque appel et porte la date du jour.\n\nLe lien (`url`) expire à `expiresAt` et s'utilise sans authentification. Chaque appel renvoie un lien valable 1 heure ; ne stockez pas le lien, mais le document si vous devez le garder.\n\nAssureurs pris en charge : Seyna et Mutuaide. Si le contrat a Seyna et Mutuaide, le document est celui de Seyna. Pour tout autre assureur, ou pour un contrat sans assureur, la route répond 400 (codes 92002 et 92003).\n\nL'attestation n'est pas rendue pour un contrat fermé, résilié ou annulé (400, code 92005) ; les conditions particulières sont rendues quel que soit le statut du contrat.\n\nUn contrat inexistant, ou qui n'appartient pas à un compte autorisé par votre clé, répond 400, code 1051 : la réponse est la même dans les deux cas. Une valeur de `docName` inconnue répond 400, code 92004. Identifiez l'erreur par `error.code` ; le texte du message n'est pas contractuel.\n\nLa génération du PDF prend en général quelques secondes (de l'ordre de 5 à 10 secondes), et davantage au premier appel après une période d'inactivité : prévoyez un délai d'attente de 30 secondes.\n\nCette route est un ajout : elle répond de la même façon pour toute valeur valide de l'en-tête `Tulip-Version`, ou sans cet en-tête.\n\nLe certificat d'adhésion et les autres documents ne sont pas disponibles par l'API.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ApiVersionHeader"
+          },
+          {
+            "name": "contractId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ContractId"
+            }
+          },
+          {
+            "name": "docName",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ContractDocumentName"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Le lien de téléchargement du document demandé",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "document": {
+                      "$ref": "#/components/schemas/ContractDocumentLink"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "success"
+                      ]
+                    },
+                    "execution_id": {
+                      "$ref": "#/components/schemas/ApiExecutionId"
+                    }
+                  },
+                  "required": [
+                    "document",
+                    "status",
+                    "execution_id"
+                  ]
+                },
+                "examples": {
+                  "Exemple : conditions particulières (particular-conditions)": {
+                    "summary": "Exemple : conditions particulières (particular-conditions)",
+                    "value": {
+                      "status": "success",
+                      "execution_id": "1234567890",
+                      "document": {
+                        "url": "https://storage.googleapis.com/mon-bucket/contract-documents/01CFV26E8TS0U/particular-conditions.pdf?X-Goog-Signature=...",
+                        "expiresAt": "2026-11-24T15:00:00.000Z"
+                      }
+                    }
+                  },
+                  "Exemple : attestation d'assurance (insurance-certificate)": {
+                    "summary": "Exemple : attestation d'assurance (insurance-certificate)",
+                    "value": {
+                      "status": "success",
+                      "execution_id": "1234567890",
+                      "document": {
+                        "url": "https://storage.googleapis.com/mon-bucket/contract-documents/01CFV26E8TS0U/insurance-certificate.pdf?X-Goog-Signature=...",
+                        "expiresAt": "2026-11-24T15:00:00.000Z"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Erreurs lors de la récupération d'un document du contrat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "execution_id": {
+                      "$ref": "#/components/schemas/ApiExecutionId"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "error"
+                      ]
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "bad_request"
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "enum": [
+                        "bad request"
+                      ]
+                    },
+                    "error": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/Error1051"
+                        },
+                        {
+                          "$ref": "#/components/schemas/Error92002"
+                        },
+                        {
+                          "$ref": "#/components/schemas/Error92003"
+                        },
+                        {
+                          "$ref": "#/components/schemas/Error92004"
+                        },
+                        {
+                          "$ref": "#/components/schemas/Error92005"
+                        },
+                        {
+                          "$ref": "#/components/schemas/Error6000"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "execution_id",
+                    "status",
+                    "type",
+                    "message",
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Clé API invalide, ou utilisateur non autorisé par la clé",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "execution_id": {
+                      "$ref": "#/components/schemas/ApiExecutionId"
+                    },
+                    "status": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "execution_id",
+                    "status",
+                    "type",
+                    "message"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Contracts"
+        ],
+        "security": [
+          {
+            "Auth": []
+          }
+        ]
+      }
+    },
     "/contracts/{contractId}/products": {
       "post": {
         "operationId": "createProductFromContract",
         "summary": "Ajouter un produit à un contrat",
         "description": "Cet endpoint permet d'ajouter un produit à un contrat.",
         "parameters": [
+          {
+            "$ref": "#/components/parameters/ApiVersionHeader"
+          },
           {
             "name": "preview",
             "in": "query",
@@ -2429,6 +2703,9 @@
                         },
                         {
                           "$ref": "#/components/schemas/Error99888"
+                        },
+                        {
+                          "$ref": "#/components/schemas/Error6000"
                         }
                       ]
                     }
@@ -2469,6 +2746,9 @@
         "summary": "Supprimer un produit d'un contrat",
         "description": "Cet endpoint permet de supprimer un produit d'un contrat.",
         "parameters": [
+          {
+            "$ref": "#/components/parameters/ApiVersionHeader"
+          },
           {
             "name": "preview",
             "in": "query",
@@ -2567,6 +2847,9 @@
                         },
                         {
                           "$ref": "#/components/schemas/Error99888"
+                        },
+                        {
+                          "$ref": "#/components/schemas/Error6000"
                         }
                       ]
                     }
@@ -3345,6 +3628,17 @@
     }
   },
   "components": {
+    "parameters": {
+      "ApiVersionHeader": {
+        "name": "Tulip-Version",
+        "in": "header",
+        "required": false,
+        "description": "Version datée de l'API à appliquer à cet appel seulement ; elle remplace la version de la clé d'API. Sans en-tête, l'appel suit la version de la clé (2026-11-12 par défaut). Une valeur qui n'est pas une version publiée est refusée en 400, code 6000 « Unknown API version ».",
+        "schema": {
+          "$ref": "#/components/schemas/TulipVersion"
+        }
+      }
+    },
     "schemas": {
       "AddProductRequest": {
         "type": "object",
@@ -4796,6 +5090,39 @@
         },
         "description": "Informations sur la société associée au contrat. \n\nLa compagnie est optionnelle mais requise si le contrat est de type LLD ou LMD > 5 mois et doit être renseignée dans les options"
       },
+      "ContractDocumentLink": {
+        "type": "object",
+        "required": [
+          "url",
+          "expiresAt"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "L'URL de téléchargement du PDF, utilisable sans authentification jusqu'à `expiresAt`.",
+            "examples": [
+              "https://storage.googleapis.com/mon-bucket/contract-documents/01CFV26E8TS0U/insurance-certificate.pdf?X-Goog-Signature=..."
+            ]
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "La date d'expiration du lien (ISO 8601), 1 heure après l'appel.",
+            "examples": [
+              "2026-11-24T15:00:00.000Z"
+            ]
+          }
+        },
+        "description": "Le lien de téléchargement temporaire du document"
+      },
+      "ContractDocumentName": {
+        "type": "string",
+        "enum": [
+          "insurance-certificate",
+          "particular-conditions"
+        ],
+        "description": "Le document à récupérer : `insurance-certificate` pour l'attestation d'assurance, `particular-conditions` pour les conditions particulières."
+      },
       "ContractId": {
         "type": "string",
         "description": "L'identifiant unique du contrat",
@@ -4926,7 +5253,7 @@
                 "$ref": "#/components/schemas/Date"
               }
             ],
-            "description": "La date de début du contrat",
+            "description": "La date de début du produit",
             "examples": [
               "2025-01-01T00:00:00.000Z"
             ]
@@ -4937,7 +5264,7 @@
                 "$ref": "#/components/schemas/Date"
               }
             ],
-            "description": "La date de fin du contrat",
+            "description": "La date de fin du produit. Elle peut précéder la fin du contrat : un produit terminé par `PATCH /v2/contracts/{cid}` garde sa propre fin, les autres produits ne changent pas.",
             "examples": [
               "2025-01-01T19:00:00.000Z"
             ]
@@ -4986,33 +5313,6 @@
         },
         "description": "Données complémentaires sur le produit et son utilisateur. \n\n- **user_name**: Le nom et prénom de l'utilisateur \n- **product_marked**: Le numéro de série ou marquage du produit \n- **internal_id**: Votre identifiant interne du produit \n\nVous pouvez également y ajouter des propriétés supplémentaires en relation avec votre système d'informations. \n\n*Seuls les chaines de caractères et numériques sont acceptés.*"
       },
-      "ContractProductDataUpdate": {
-        "type": "object",
-        "properties": {
-          "user_name": {
-            "type": "string",
-            "description": "Le nom et prénom de l'utilisateur",
-            "examples": [
-              "Dubois Jean"
-            ]
-          },
-          "product_marked": {
-            "type": "string",
-            "description": "Le numéro de série ou marquage du produit.\n\nSi le contrat est un contrat de type **LLD**, ce champ est obligatoire.",
-            "examples": [
-              "04670010008323"
-            ]
-          },
-          "internal_id": {
-            "type": "string",
-            "description": "Votre identifiant interne du produit",
-            "examples": [
-              "ve-1234567890"
-            ]
-          }
-        },
-        "description": "Données complémentaires sur le produit et son utilisateur. \n\n- **user_name**: Le nom et prénom de l'utilisateur \n- **product_marked**: Le numéro de série ou marquage du produit \n- **internal_id**: Votre identifiant interne du produit \n\nVous pouvez également y ajouter des propriétés supplémentaires en relation avec votre système d'informations. \n\n*Seuls les chaines de caractères et numériques sont acceptés.*"
-      },
       "ContractProductId": {
         "type": "string",
         "description": "L'identifiant unique d'un produit du contrat",
@@ -5036,7 +5336,7 @@
           "terminated",
           "has_been_replaced"
         ],
-        "description": "Le statut du produit. \n\n- **open**: Le produit est ouvert \n- **closed**: Le produit est fermé \n- **cancel**: Le produit est annulé \n- **terminated**: Le produit est résilié \n- **has_been_replaced**: Le produit a été remplacé",
+        "description": "Le statut du produit. \n\n- **open**: Le produit est ouvert, jusqu'à sa date de fin \n- **closed**: Le produit est fermé à sa date de fin : échéance, fin fixée par PATCH (durée réelle) ou DELETE sans end_date ; couvert et facturé jusqu'à sa date de fin \n- **cancel**: Le produit est annulé (DELETE dont la date de résiliation, ou sans end_date l'heure de l'appel, tombe dans les 4 heures suivant le début du contrat) : ni couvert ni facturé ; il ne se modifie plus \n- **terminated**: Le produit est résilié (DELETE avec end_date) ; couvert et facturé jusqu'à sa date de résiliation ; il ne se modifie plus \n- **has_been_replaced**: Le produit a été remplacé",
         "examples": [
           "open"
         ]
@@ -5502,7 +5802,7 @@
           "message": {
             "type": "string",
             "enum": [
-              "La date de début ne peut pas être dans le passé."
+              "The start_date cannot be in the past."
             ]
           }
         }
@@ -5523,7 +5823,7 @@
           "message": {
             "type": "string",
             "enum": [
-              "La date de fin ne peut pas être antérieure à la date de début."
+              "The end_date cannot be earlier than the start_date."
             ]
           }
         }
@@ -5985,10 +6285,11 @@
           "message": {
             "type": "string",
             "enum": [
-              "Le contrat a commencé il y a plus de 4 heures."
+              "The contract started more than 4 hours ago."
             ]
           }
-        }
+        },
+        "description": "Une `start_date` est envoyée à la racine alors que le contrat a commencé depuis plus de 4 heures, quelle que soit la date envoyée. Erreur à part, rendue avant le 1344."
       },
       "Error1051": {
         "type": "object",
@@ -6027,7 +6328,7 @@
           "message": {
             "type": "string",
             "enum": [
-              "Le contrat n'est pas ouvert."
+              "The contract is not open."
             ]
           }
         }
@@ -6594,7 +6895,7 @@
           "message": {
             "type": "string",
             "enum": [
-              "La référence du produit n'existe pas dans le contrat."
+              "The cpid does not exist"
             ]
           }
         }
@@ -6615,7 +6916,7 @@
           "message": {
             "type": "string",
             "enum": [
-              "Le statut du produit ne permet pas cette action."
+              "The product status is not allowed"
             ]
           }
         }
@@ -6762,10 +7063,11 @@
           "message": {
             "type": "string",
             "enum": [
-              "Vous n'êtes pas autorisé à mettre à jour la date de début ou la date de fin."
+              "You are not authorized to update the start_date or end_date"
             ]
           }
-        }
+        },
+        "description": "Date de début d'un produit réservée, ou date de fin envoyée avec un remplacement de produit. Avec une clé partenaire, aussi une fin de produit plus tardive que la fin du contrat envoyée dans le même appel."
       },
       "Error1339": {
         "type": "object",
@@ -6786,7 +7088,8 @@
               "La date de début ne peut pas être antérieure à la date de début du contrat."
             ]
           }
-        }
+        },
+        "description": "Le début d'un produit est avant le début du contrat."
       },
       "Error1340": {
         "type": "object",
@@ -6807,7 +7110,8 @@
               "La date de début ne peut pas être postérieure à la date de fin du contrat."
             ]
           }
-        }
+        },
+        "description": "Le début d'un produit est après la fin du contrat."
       },
       "Error1341": {
         "type": "object",
@@ -6828,7 +7132,8 @@
               "La date de fin ne peut pas être antérieure à la date de début du contrat."
             ]
           }
-        }
+        },
+        "description": "La fin d'un produit est avant le début du contrat."
       },
       "Error1342": {
         "type": "object",
@@ -6846,10 +7151,11 @@
           "message": {
             "type": "string",
             "enum": [
-              "La date de fin ne peut pas être postérieure à la date de fin du contrat."
+              "The end_date cannot be later than the contract's end_date"
             ]
           }
-        }
+        },
+        "description": "La fin d'un produit est après la fin du contrat (celle envoyée à la racine dans le même appel, sinon l'actuelle)."
       },
       "Error1343": {
         "type": "object",
@@ -6870,7 +7176,66 @@
               "La date de début ne peut pas être postérieure à la date de début du produit."
             ]
           }
-        }
+        },
+        "description": "Le début d'un produit est avancé avant son début actuel."
+      },
+      "Error1344": {
+        "type": "object",
+        "required": [
+          "code",
+          "message",
+          "products"
+        ],
+        "properties": {
+          "code": {
+            "type": "number",
+            "enum": [
+              1344
+            ]
+          },
+          "message": {
+            "type": "string",
+            "enum": [
+              "The call was refused: see products."
+            ]
+          },
+          "products": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Error1344Product"
+            }
+          }
+        },
+        "description": "Les refus de dates d'une fin de produit d'un `PATCH /v2/contracts/{cid}`, en une seule erreur : l'appel est refusé en entier et rien n'est enregistré. **products** cite chaque produit refusé avec toutes ses règles enfreintes."
+      },
+      "Error1344Product": {
+        "type": "object",
+        "required": [
+          "product",
+          "rules"
+        ],
+        "properties": {
+          "product": {
+            "type": "string",
+            "description": "L'identifiant du produit refusé (ContractProductId).",
+            "examples": [
+              "cpE"
+            ]
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Les règles enfreintes, une phrase en anglais par règle, sans code, sauf la règle de durée (minimum ou maximum du type de contrat), préfixée **1002:**.",
+            "examples": [
+              [
+                "The end_date of product cpE cannot be more than 30 minutes in the past."
+              ]
+            ]
+          }
+        },
+        "description": "Un produit refusé par une erreur 1344, ou le contrat lui-même, avec toutes ses règles enfreintes."
       },
       "Error1350": {
         "type": "object",
@@ -7502,6 +7867,112 @@
           }
         }
       },
+      "Error6000": {
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "properties": {
+          "code": {
+            "type": "number",
+            "enum": [
+              6000
+            ]
+          },
+          "message": {
+            "type": "string",
+            "enum": [
+              "Unknown API version"
+            ]
+          }
+        },
+        "description": "Version de l'API inconnue : la valeur de l'en-tête Tulip-Version n'est pas une version publiée."
+      },
+      "Error92002": {
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "properties": {
+          "code": {
+            "type": "number",
+            "enum": [
+              92002
+            ]
+          },
+          "message": {
+            "type": "string",
+            "enum": [
+              "documents are not available for the insurer of this contract"
+            ]
+          }
+        }
+      },
+      "Error92003": {
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "properties": {
+          "code": {
+            "type": "number",
+            "enum": [
+              92003
+            ]
+          },
+          "message": {
+            "type": "string",
+            "enum": [
+              "no document is available for this contract"
+            ]
+          }
+        }
+      },
+      "Error92004": {
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "properties": {
+          "code": {
+            "type": "number",
+            "enum": [
+              92004
+            ]
+          },
+          "message": {
+            "type": "string",
+            "enum": [
+              "docName must be one of: insurance-certificate, particular-conditions"
+            ]
+          }
+        }
+      },
+      "Error92005": {
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "properties": {
+          "code": {
+            "type": "number",
+            "enum": [
+              92005
+            ]
+          },
+          "message": {
+            "type": "string",
+            "enum": [
+              "The insurance certificate is not available: the contract is closed, terminated or canceled."
+            ]
+          }
+        }
+      },
       "Error98888": {
         "type": "object",
         "required": [
@@ -7539,7 +8010,7 @@
           "message": {
             "type": "string",
             "enum": [
-              "La limite a été atteinte. Vous ne pouvez pas effectuer cette action. Veuillez contacter le support."
+              "The limit has been reached. You cannot perform this action. Please contact support."
             ]
           }
         }
@@ -8583,6 +9054,13 @@
           }
         }
       },
+      "TulipVersion": {
+        "type": "string",
+        "description": "Version datée de l'API, au format AAAA-MM-JJ.",
+        "examples": [
+          "2026-11-12"
+        ]
+      },
       "UpdateAutomaticRenewalRequest": {
         "type": "object",
         "properties": {
@@ -8683,6 +9161,55 @@
         },
         "description": "Réponse de mise à jour d'un sinistre réussie"
       },
+      "UpdateContractProduct": {
+        "type": "object",
+        "properties": {
+          "end_date": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Date"
+              }
+            ],
+            "description": "La nouvelle date de fin du produit. Si non fournie, la date de fin du produit sera inchangée.\n\nElle peut être jusqu'à 30 minutes dans le passé ; au-delà, l'appel est refusé en entier, sans ajustement : renvoyez une date acceptée, par exemple maintenant. Elle est strictement après la date de début du produit (refus **1341**). La durée du produit reste dans les bornes du type de contrat (minimum : LMD 1 mois plein, LLD 12 mois pleins ; maximum : LCD 31 jours, LMD 12 mois, LLD 60 mois).\n\nElle ne dépasse pas la fin du contrat (celle envoyée à la racine dans le même appel, sinon l'actuelle) : sinon, refus **1342**.\n\nUne date passée ferme le produit (statut **closed**), facturé sur sa durée réelle ; une date future le laisse **open** jusqu'à elle. Quand le dernier produit du contrat se termine, le contrat passe en **closed**, jamais en **cancel**. Un produit **terminated**, **cancel** ou **has_been_replaced** ne se modifie plus (refus **1331** pour un produit **cancel** ou **has_been_replaced**).\n\nLa fin d'un produit déjà **closed** est refusée en **1331**, ou en **1052** sur un contrat fermé. Avec une clé partenaire, une fin de produit plus tardive que la fin du contrat envoyée dans le même appel est refusée en **1338**.\n\nLes refus de dates d'une fin de produit (marge, durée du type, date illisible, produit **terminated**) sont rendus en une seule erreur **1344**.",
+            "examples": [
+              "2025-01-01T12:45:00.000Z"
+            ]
+          },
+          "start_date": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Date"
+              }
+            ],
+            "description": "La nouvelle date de début du produit. Si non fournie, la date de début du produit sera inchangée.\n\nLe début d'un produit est réservé : refus **1338**, ou **1331** si le statut du produit ne le permet pas.",
+            "examples": [
+              "2025-01-01T09:00:00.000Z"
+            ]
+          },
+          "user_name": {
+            "type": "string",
+            "description": "Le nom et prénom de l'utilisateur. Le modifier remplace le produit par un nouveau produit.",
+            "examples": [
+              "Dubois Jean"
+            ]
+          },
+          "product_marked": {
+            "type": "string",
+            "description": "Le numéro de série ou marquage du produit. Le modifier remplace le produit par un nouveau produit.",
+            "examples": [
+              "04670010008323"
+            ]
+          },
+          "internal_id": {
+            "type": "string",
+            "description": "Votre identifiant interne du produit. Le modifier remplace le produit par un nouveau produit.",
+            "examples": [
+              "ve-1234567890"
+            ]
+          }
+        },
+        "description": "La modification d'un produit du contrat : sa date de fin, ou les données qui le remplacent par un nouveau produit."
+      },
       "UpdateContractRequest": {
         "type": "object",
         "properties": {
@@ -8692,7 +9219,7 @@
                 "$ref": "#/components/schemas/Date"
               }
             ],
-            "description": "La date de début du contrat. Si non fournie, la date de début du contrat sera inchangée.\n\nLa date ne peut être supérieure à la date de fin du contrat.\n\nSi le contrat a démarré depuis plus de 1h, la date de début ne peut être modifiée."
+            "description": "La date de début du contrat. Si non fournie, la date de début du contrat sera inchangée.\n\nSi le contrat a commencé depuis plus de 4 heures, toute **start_date** envoyée à la racine est refusée en **1050**, quelle que soit la date envoyée, sans ajustement. Elle peut être jusqu'à 30 minutes dans le passé ; au-delà, refus **1000**. Le 1050 et le 1000 sont rendus avant le **1344**. La date ne peut être supérieure à la date de fin du contrat, et la durée du contrat reste dans les bornes de son type : refus **1002**.\n\nLes produits **open** qui commençaient au début du contrat prennent la nouvelle date. Le début du contrat suit le plus tôt des débuts de ses produits."
           },
           "end_date": {
             "allOf": [
@@ -8700,14 +9227,14 @@
                 "$ref": "#/components/schemas/Date"
               }
             ],
-            "description": "La date de fin du contrat. Si non fournie, la date de fin du contrat sera inchangée.\n\nLa date de fin ne peut pas être inférieure ou supérieure à la durée du contrat type."
+            "description": "La date de fin du contrat. Si non fournie, la date de fin du contrat sera inchangée.\n\nUne fin dans le passé est refusée en **1021**, sans marge ; une fin qui n'est pas strictement après le début du contrat, en **1001** ; une durée hors des bornes du type de contrat (minimum : LMD 1 mois plein, LLD 12 mois pleins ; maximum : LCD 31 jours, LMD 12 mois, LLD 60 mois), en **1002**.\n\nLes produits qui finissaient à l'ancienne fin du contrat prennent la nouvelle, quel que soit leur statut. Une date de fin donnée à un produit dans le même appel l'emporte. Avec une clé partenaire, une fin de produit plus tardive que la fin du contrat envoyée dans le même appel est refusée en **1338**.\n\nSur un contrat fermé depuis moins de 2 heures, une fin envoyée à la racine qui prolonge le contrat au-delà de l'heure de l'appel le rouvre."
           },
           "products": {
             "type": "object",
             "additionalProperties": {
-              "$ref": "#/components/schemas/ContractProductDataUpdate"
+              "$ref": "#/components/schemas/UpdateContractProduct"
             },
-            "description": "Les produits du contrat. Si non fourni, les produits du contrat seront inchangés.\n\nLa modification d'un produit crée un nouveau produit, l'ancien produit aura sont statut **has_been_replaced** et contiendra l'identifiant (ContractProductId) dans la propriété **replaced_by** du nouveau produit."
+            "description": "Les produits du contrat à modifier, indexés par leur identifiant (ContractProductId). Si non fourni, les produits du contrat seront inchangés.\n\nPour terminer un produit, envoyez seulement sa date de fin (**end_date**) : seul ce produit change, sans remplacement. Pour changer de produit (par exemple de vélo), ajoutez le nouveau produit puis retirez l'ancien.\n\nLa modification de **user_name**, **product_marked** ou **internal_id** crée un nouveau produit : l'ancien produit passe au statut **has_been_replaced** et contient l'identifiant (ContractProductId) du nouveau produit dans sa propriété **replaced_by**. Une date de fin envoyée avec un remplacement est refusée (erreur **1338**)."
           },
           "company": {
             "allOf": [
@@ -8814,8 +9341,9 @@
       "Versions": {
         "type": "string",
         "enum": [
-          "v2"
-        ]
+          "2026-11-12"
+        ],
+        "description": "Versions datées de l'API. La version d'un appel est celle de la clé d'API, ou celle de l'en-tête Tulip-Version, qui la remplace pour cet appel. /v2 reste dans l'URL. Sans choix, la version 2026-11-12 s'applique.\nSeuls les appels contrats (/v2/contracts) lisent la version aujourd'hui : les autres routes restent à la version 2026-11-12 et ignorent l'en-tête."
       }
     },
     "securitySchemes": {

@@ -29,11 +29,17 @@ L'option `assistance` est **dépréciée**. Utilisez `assistance_premium` ou `as
 
 ## Versioning de l'API
 
-L'API Tulip est actuellement en version **v2**. La version est incluse dans l'URL de base :
+La version de l'API se choisit par la clé, ou par appel avec l'en-tête `Tulip-Version`. `/v2` reste dans l'URL. Sans choix, vous restez à la version 2026-11-12.
 
-```
-https://api.mytulip.io/v2
-```
+- **`/v2`** est la famille de l'API, incluse dans l'URL de base ; elle ne change pas d'une version datée à l'autre :
+
+  ```
+  https://api.mytulip.io/v2
+  ```
+
+- **La version datée** (aujourd'hui la seule publiée, 2026-11-12, version de base) fixe le comportement de l'API dans cette famille. Elle est portée par votre clé, et l'en-tête `Tulip-Version` la remplace pour un appel contrats.
+
+Voir [Versions de l'API](/docs/guides/api-versions) pour le détail.
 
 ## Changements récents
 

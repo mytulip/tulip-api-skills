@@ -1,0 +1,123 @@
+---
+title: Versions de l'API
+description: Version datée de l'API, version de votre clé et en-tête Tulip-Version.
+---
+
+L'API Tulip a des versions datées. La version de l'API se choisit par la clé, ou par appel avec l'en-tête `Tulip-Version`. `/v2` reste dans l'URL. Sans choix, vous restez à la version 2026-11-12.
+
+Deux versions existent : la **version de base, 2026-11-12**, qui est le comportement actuel de l'API (aucun appel existant ne change), et la version **2026-11-13**, décrite ci-dessous. La version 2026-11-13 est choisie par un en-tête ou par la version de la clé : tant qu'elle n'est pas choisie, rien ne change pour vous.
+
+<Callout type="info">
+La version 2026-11-13 est en cours de mise en production. Cette page et le changelog sont provisoires jusqu'à cette mise en production : avant elle, la valeur `2026-11-13` de l'en-tête est refusée en `6000`, comme toute version inconnue.
+</Callout>
+
+## Registre des versions
+
+| Version | Changements | Effet visible |
+|---------|-------------|---------------|
+| 2026-11-12 (base) | Aucun | Le comportement de l'API avant le versioning |
+| 2026-11-13 | `END_DATE_REFUSALS_1344` | Sur `PATCH /v2/contracts/{cid}`, les refus de la fin du contrat à la racine (1021, 1001, 1002), de la fin d'un produit pas après son début (1341), d'un produit après la fin du contrat (1342) et d'un produit `cancel` ou `has_been_replaced` (1331) sont rendus en **1344** ; la fin du contrat à la racine est acceptée jusqu'à 30 minutes dans le passé ; une date de fin envoyée avec un remplacement de produit est refusée en 1338 pour tous ; la fin d'un produit déjà `closed` (rejeu, correction) est acceptée, au lieu du 1331, y compris sur un contrat fermé depuis moins de 2 heures, au lieu du 1052 (une correction, pendant les 2 heures qui suivent la fin du produit : voir `CLOSED_PRODUCT_EXTENDABLE_2H`) ; pour une clé partenaire, la fin du contrat envoyée avec une fin de produit plus tardive dans le même appel est refusée en 1344, au lieu du 1338 |
+| | `ROOT_END_DATE_FREE_FORMS_REFUSED` | La fin du contrat à la racine ne se lit plus que dans les formes ISO 8601 (et la date HTTP) ; les formes libres que l'API devinait sont refusées en 1344, et la fraction de seconde est lue à sa vraie valeur |
+| | `CONTRACT_END_BRINGS_BACK_PRODUCTS` | Une fin du contrat à la racine qui raccourcit ramène aussi les produits qui finiraient après elle ; un produit dont l'appel fixe la fin la garde, un conflit est refusé en 1344 ; elle compte au quota de résiliation de produits, une unité par produit ramené |
+| | `PRODUCT_END_EXTENDS_CONTRACT` | La fin d'un produit après la fin du contrat est acceptée, au lieu du 1342 : le contrat s'étend jusqu'à elle, les autres produits ne bougent pas, dans la durée maximale du type (sinon 1344, message `1002:`) ; une fin de produit postérieure à la fin du contrat envoyée dans le même appel reste refusée en 1344 |
+| | `PRODUCT_START_DATE_UPDATABLE` | Le début d'un produit (`products.{cpid}.start_date`) est accepté pour tout utilisateur de l'API, au lieu du 1338 ; le début du contrat suit le plus tôt des débuts ; la date du produit l'emporte sur la `start_date` à la racine du même appel, sauf sur le seul produit du contrat, où deux dates différentes sont refusées en 1344 ; un début égal à l'actuel est sans effet (seuls le statut du produit et ce conflit sont contrôlés) ; sur un contrat à l'ancienne tarification (V1), avancer le début d'un produit est refusé en 1344, que la date soit sur le produit ou à la racine (`The start_date of product <cpid> cannot be moved earlier: the contract uses the legacy pricing (V1).`) ; une fin de produit ou de contrat qui ne tombe pas après le début d'origine du contrat est refusée en 1344 (`The end_date of product <cpid> must be after the original start_date of the contract (<date>).`) ; quand le début d'un produit est repoussé sur une période déjà facturée, l'écart est déduit de la facturation suivante |
+| | `START_DATE_REFUSALS_1344` | Les refus du début d'un produit sont rendus en **1344**, une entrée par produit avec toutes ses règles (30 minutes dans le passé, fenêtre de 4 heures depuis le début initial, début avant la fin, produit `closed`, durées du type `1002:`), au lieu de 1339, 1340 et 1343 ; le 1002 de la `start_date` à la racine passe dans l'entrée `contract` ; 1050 et 1000 restent des erreurs à part ; `{ start_date, end_date }` sur un produit `closed`, `cancel` ou `has_been_replaced` reste en 1331 |
+| | `CLOSED_PRODUCT_EXTENDABLE_2H` | La fin d'un produit `closed` se modifie pendant les 2 heures qui suivent sa fin, au lieu du 1331 ; il redevient `open` si sa nouvelle fin est après l'heure de l'appel ; un contrat fermé depuis moins de 2 heures que la prolongation dépasse est rouvert (`v2.contract.reopened`), au lieu du 1052 ; au-delà de 2 heures, refus 1344 propre au produit ; un contrat fermé depuis plus de 2 heures reste refusé en 1052 |
+
+Un appel à la version V voit tous les changements des versions inférieures ou égales à V. Ce qui ne figure pas dans ce tableau vaut pour toutes les versions : terminer un produit par `PATCH`, la marge de 30 minutes sur la fin d'un produit, le refus en bloc 1344 des fins de produit, le recalcul du montant facturé sur une période raccourcie, et `?preview=true`, jamais décompté du quota. Détail : [Terminer un produit](/docs/concepts/contract-lifecycle#terminer-un-produit).
+
+## Version de votre clé
+
+Chaque clé API a une version. Une clé sans version applique la version de base, 2026-11-12. Aucune clé n'a été modifiée : toutes les clés sont à la version de base.
+
+Si la version enregistrée sur une clé n'est pas une version publiée, l'appel est traité à la version de base, sans refus.
+
+La version de votre clé est enregistrée par Tulip : pour la connaître ou la changer, contactez votre interlocuteur Tulip.
+
+## En-tête `Tulip-Version`
+
+L'en-tête `Tulip-Version` (une date au format `AAAA-MM-JJ`), envoyé sur un appel contrats, remplace pour cet appel la version de la clé. Il n'est lu que s'il est envoyé : sans en-tête, l'appel suit la version de la clé. Utilisez-le pour tester une version à venir, une fois publiée.
+
+Envoyez un seul en-tête `Tulip-Version` par appel.
+
+```bash
+curl -X GET https://api.mytulip.io/v2/contracts \
+  -H "key: votre-cle-api" \
+  -H "Tulip-Version: 2026-11-12"
+```
+
+La réponse n'indique pas la version appliquée.
+
+### Version inconnue
+
+Une valeur de `Tulip-Version` qui n'est pas une version publiée est refusée sur un appel contrats : réponse `400`, dans la forme habituelle des refus de l'API contrats, code `6000`. Sans en-tête, il n'y a jamais d'erreur de version.
+
+| Code | Message API | Description |
+|------|------------|-------------|
+| 6000 | `Unknown API version` | La valeur de l'en-tête Tulip-Version n'est pas une version publiée. |
+
+Exemple de réponse : voir [Gestion des erreurs : version de l'API](/docs/guides/error-handling#version-de-lapi-6000).
+
+## Version 2026-11-13
+
+Sans version (donc à 2026-11-12), la marge de 30 minutes ne vaut que pour la fin d'un produit : une fin du contrat à la racine à −2 minutes reste refusée en **1021** tant que vous n'avez pas migré. Avec 2026-11-13, la même fin du contrat est acceptée, et un refus de la fin du contrat est rendu en **1344** dans une entrée `contract`.
+
+De même, sans version, une fin de produit après la fin du contrat reste refusée en **1342**, le début d'un produit en **1338**, et la fin d'un produit `closed` en **1331**. Avec 2026-11-13, la fin d'un produit prolonge le contrat, le début d'un produit se modifie et un produit fermé se prolonge pendant les 2 heures qui suivent sa fin (voir [Prolonger un produit, modifier son début](/docs/concepts/contract-lifecycle#prolonger-un-produit-modifier-son-début)).
+
+Les sept changements viennent ensemble : on ne peut pas choisir l'un sans les autres.
+
+```bash
+curl -X PATCH https://api.mytulip.io/v2/contracts/{cid} \
+  -H "key: votre-cle-api" \
+  -H "Tulip-Version: 2026-11-13" \
+  -H "Content-Type: application/json" \
+  -d '{ "end_date": "2026-11-20T10:00:00.000Z" }'
+```
+
+## Migrer vers 2026-11-13
+
+Pour un intégrateur qui termine, prolonge ou modifie des produits ou le contrat par `PATCH /v2/contracts/{cid}` :
+
+1. **Choisir la façon de migrer.** Pour un essai, envoyez `Tulip-Version: 2026-11-13` sur vos appels `PATCH /v2/contracts/{cid}`. Pour migrer pour de bon, demandez à votre interlocuteur Tulip de passer votre clé à 2026-11-13 : tous les appels de la clé suivent, sans en-tête, et un en-tête reste possible pour revenir sur un appel (`Tulip-Version: 2026-11-12`). Les deux se combinent : l'en-tête l'emporte sur la clé pour l'appel.
+2. **Ce que ça change pour vous.** Les refus de dates de la fin du contrat arrivent en 1344, dans `error.products`, entrée `contract` : traitez 1344 là où vous traitiez 1021, 1001 et 1002 pour la fin du contrat, 1341 et 1331 pour la fin d'un produit. La fin du contrat à la racine est acceptée jusqu'à 30 minutes dans le passé. Une fin du contrat qui raccourcit ramène les produits qui finiraient après elle et compte au quota de résiliation de produits. Une date de fin du contrat dans une forme libre est refusée : envoyez de l'ISO 8601. Une fin de produit après la fin du contrat n'est plus refusée en 1342 : elle prolonge le contrat, sans déplacer les autres produits ; ne l'envoyez pas si vous comptiez sur ce refus. Le début d'un produit (`products.{cpid}.start_date`) est accepté au lieu du 1338, et ses refus arrivent en 1344 au lieu de 1339, 1340 et 1343 ; la durée d'un contrat dont la `start_date` à la racine change est refusée en 1344 (entrée `contract`) au lieu du 1002. Un produit `closed` se prolonge pendant les 2 heures qui suivent sa fin, au lieu du 1331, et une prolongation peut rouvrir un contrat fermé depuis moins de 2 heures : attendez-vous à `v2.contract.reopened`, sans ordre garanti avec `v2.contract.updated`. Un appel refusé l'est en entier, par un seul 1344 qui liste toutes les règles enfreintes, produit par produit, avec une entrée `contract` ; rien n'est enregistré.
+3. **Ce qui ne change pas.** Terminer un produit par `PATCH`, la marge de 30 minutes sur la fin d'un produit, le refus en bloc 1344 d'une fin de produit, le recalcul du montant facturé sur une période raccourcie et `?preview=true`.
+4. **Quoi tester**, avec `?preview=true` ou sur un contrat de test (voir [Contrats de test](/docs/concepts/contract-lifecycle#contrats-de-test)) :
+   - une fin du contrat à −2 minutes : 1021 sans version, acceptée à 2026-11-13 ;
+   - une fin du contrat à −45 minutes : refusée à 2026-11-13, en 1344 (`cannot be more than 30 minutes in the past`), entrée `contract` ;
+   - une fin du contrat en forme libre : refusée en 1344 à 2026-11-13 ;
+   - une fin du contrat qui raccourcit alors qu'un autre produit finit après : le produit est ramené, et un produit dont le même appel fixe une autre fin est refusé en 1344 (conflit) ;
+   - le rejeu de la fin d'un produit déjà fermé : 1331 sans version, 200 à 2026-11-13 ;
+   - la fin du contrat et une fin de produit plus tardive dans le même appel, avec une clé partenaire : 1338 sans version, 1344 à 2026-11-13 ;
+   - le décompte du quota de résiliation de produits (99888) pour une fin du contrat à la racine ;
+   - une fin de produit après la fin du contrat : 1342 sans version, 200 à 2026-11-13, contrat étendu, autres produits inchangés ; au-delà de la durée maximale du type, 1344 (`1002:`) ;
+   - un début de produit : 1338 sans version, 200 à 2026-11-13 ; un début plus de 30 minutes dans le passé, ou repoussé plus de 4 heures après le début initial d'un produit commencé, 1344 ;
+   - un début avancé sur un contrat à l'ancienne tarification (V1) : 1344 à 2026-11-13, que la date soit sur le produit ou à la racine ;
+   - une fin avant le début d'origine du contrat : 1344 (`The end_date of … must be after the original start_date of the contract (…)`) ;
+   - la `start_date` à la racine avec le début du seul produit du contrat, deux dates différentes : 1344 à 2026-11-13 ;
+   - la fin d'un produit `closed` depuis moins de 2 heures : 1331 sans version, 200 à 2026-11-13 ; depuis plus de 2 heures, 1344 ;
+   - la lecture de `error.products` : votre code doit lire l'entrée `contract` en plus des entrées de produit.
+5. **Revenir en arrière** : retirez l'en-tête, ou repassez la clé à la version de base : le comportement d'avant revient pour les appels suivants.
+
+Pour un intégrateur comme Skilou, qui termine des produits : la fin d'un produit n'est pas concernée par la migration, mais prolonger un produit au-delà de la fin du contrat, prolonger un produit fermé et modifier le début d'un produit ne sont possibles qu'à 2026-11-13, comme la fin du contrat à la racine.
+
+## Routes qui lisent la version
+
+Seuls les appels contrats (`/v2/contracts`) lisent la version aujourd'hui. Produits, locataires, géo et sinistres restent à la version de base et ignorent l'en-tête `Tulip-Version`, même invalide.
+
+## Webhooks
+
+Les webhooks ne sont pas versionnés : leur contenu est le même pour tous, quelle que soit la version de la clé.
+
+## Version et `/v2`
+
+`/v2` désigne la famille de l'API, dans l'URL de base `https://api.mytulip.io/v2`. La version datée choisit le comportement de l'API à l'intérieur de cette famille : passer à une nouvelle version ne change pas l'URL.
+
+## Version dans la documentation
+
+Le sélecteur de version, sous les onglets **Documentation** et **Référence API**, choisit la version décrite : la version de base 2026-11-12, affichée par défaut, ou 2026-11-13, la dernière version. Les pages et la référence API n'affichent alors que les règles de cette version. Le choix est gardé d'une page à l'autre ; une adresse avec `?version=2026-11-13` ouvre directement une page à cette version.
+
+Cette page compare les deux versions pour vous aider à choisir et à migrer : elle est la même quelle que soit la version choisie.
+
+Pour les outils d'IA, `llms-full.txt` et les pages en Markdown (`.mdx`) décrivent la version de base ; `llms-full.2026-11-13.txt` décrit la version 2026-11-13.
+
+Pour l'historique des changements, voir le [changelog](/docs/resources/changelog) ; pour les options dépréciées, le [guide de migration](/docs/guides/migration-guide).

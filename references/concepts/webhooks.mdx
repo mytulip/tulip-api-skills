@@ -59,11 +59,13 @@ Le contenu de `data` dépend du type d'événement :
 |-----------|-------------|
 | `v2.contract.created` | Nouveau contrat créé |
 | `v2.contract.updated` | Contrat modifié (changement de champs autre que `updated_at`) |
-| `v2.contract.closed` | Contrat arrivé à échéance (passage automatique en `closed`) |
+| `v2.contract.closed` | Contrat passé en `closed` : arrivé à échéance, ou dernier produit terminé par `PATCH` |
 | `v2.contract.canceled` | Contrat annulé (dans la fenêtre de 4 heures) |
 | `v2.contract.terminated` | Contrat résilié (après la fenêtre de 4 heures) |
 | `v2.contract.reopened` | Contrat rouvert (passage en `open`) |
 | `v2.contract.renewed` | Renouvellement automatique appliqué, nouveau contrat créé |
+
+Quand le dernier produit est terminé par `PATCH`, `v2.contract.updated` et `v2.contract.closed` sont émis. Leur ordre d'arrivée n'est pas garanti : ne dépendez pas de l'un pour traiter l'autre. Il en va de même pour `v2.contract.reopened` et `v2.contract.updated`, émis quand un contrat est rouvert.
 
 #### Exemple de payload contrat
 

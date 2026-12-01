@@ -226,11 +226,13 @@ Un produit associé à un contrat possède son propre cycle de vie :
 
 | Statut | Description |
 |--------|-------------|
-| `open` | Le produit est actif dans le contrat |
-| `closed` | Le contrat est arrivé à échéance |
-| `cancel` | Le produit a été annulé |
-| `terminated` | Le produit a été résilié |
+| `open` | Le produit est actif dans le contrat, jusqu'à sa date de fin |
+| `closed` | Le produit est arrivé à sa date de fin : échéance du contrat, fin fixée par `PATCH` (durée réelle) ou `DELETE` sans `end_date`. Couvert et facturé jusqu'à cette date |
+| `cancel` | Le produit a été annulé (`DELETE` dont la date de résiliation, ou sans `end_date` l'heure de l'appel, tombe dans les 4 heures suivant le début du contrat) : ni couvert ni facturé |
+| `terminated` | Le produit a été résilié (`DELETE` avec `end_date`) : couvert et facturé jusqu'à sa date de résiliation ; il ne se modifie plus |
 | `has_been_replaced` | Le produit a été remplacé par un nouveau (voir section suivante) |
+
+Chaque produit a ses propres dates : pour terminer un seul produit à l'heure réelle de son retour, voir [Terminer un produit](/docs/concepts/contract-lifecycle#terminer-un-produit).
 
 ## Remplacement de produit
 

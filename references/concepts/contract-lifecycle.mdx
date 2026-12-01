@@ -24,12 +24,12 @@ open → closed | cancel | terminated
 | Statut | Description |
 |--------|-------------|
 | `open` | Le contrat est actif et en cours. |
-| `closed` | Fin normale : le contrat est arrivé à sa date de fin (`end_date`) de manière automatique. |
+| `closed` | Fin normale : le contrat est arrivé à sa date de fin (`end_date`), ou son dernier produit a été terminé par `PATCH` (voir [Terminer un produit](#terminer-un-produit)). |
 | `cancel` | Annulation : le contrat a été supprimé dans les **4 premières heures** suivant sa date de début. |
 | `terminated` | Résiliation anticipée : le contrat a été résilié **après la fenêtre de 4 heures**, avant sa date de fin prévue. |
 
 <Callout type="info">
-**Trois états finaux distincts** — `closed` est automatique à l'échéance ; `cancel` ne s'applique que dans la fenêtre de 4 heures ; `terminated` nécessite une raison explicite (voir [Résiliation](#résiliation-terminated)).
+**Trois états finaux distincts** — `closed` est la fin normale, à l'échéance ou quand le dernier produit est terminé par `PATCH` ; `cancel` ne s'applique que dans la fenêtre de 4 heures ; `terminated` nécessite une raison explicite (voir [Résiliation](#résiliation-terminated)).
 </Callout>
 
 ## Fenêtres temporelles critiques
@@ -40,10 +40,10 @@ open → closed | cancel | terminated
 La `start_date` bénéficie d'une tolérance de **±30 minutes** à la création. Une date de début légèrement dans le passé (moins de 30 minutes) sera acceptée.
 </Callout>
 
-### Fenêtre de 4 heures — Modification des dates
+### Fenêtre de 4 heures — Modification de la date de début
 
 <Callout type="warn">
-Après **4 heures** suivant la `start_date`, les champs `start_date` et `end_date` ne peuvent plus être modifiés. Toute tentative renvoie l'erreur **1050**. Dans cette même fenêtre, la suppression du contrat produit une **annulation** (`cancel`), et non une résiliation.
+Après **4 heures** suivant la `start_date`, le champ `start_date` à la racine ne peut plus être modifié : toute `start_date` envoyée à la racine renvoie l'erreur **1050**, quelle que soit la date envoyée, même quand chaque produit envoie aussi son début. La date de fin du contrat et celle de chaque produit restent modifiables, selon les règles de [Terminer un produit](#terminer-un-produit). <SinceVersion v="2026-11-13">Le début d'un produit (`products.{cpid}.start_date`) a sa propre fenêtre de 4 heures, comptée depuis le début initial du produit : voir [Modifier le début d'un produit](#modifier-le-début-dun-produit).</SinceVersion> Dans la fenêtre de 4 heures suivant le début du contrat, la suppression du contrat produit une **annulation** (`cancel`), et non une résiliation.
 </Callout>
 
 ### Gel des informations entreprise et particulier
@@ -57,10 +57,10 @@ Assurez-vous que les informations entreprise et particulier sont correctes **ava
 ### Fenêtre de 2 heures — Modification post-clôture
 
 <Callout type="info">
-Un contrat passé au statut `closed` peut encore être modifié via `PATCH` pendant **2 heures** après la clôture. Passé ce délai, le contrat est définitivement verrouillé.
+Un contrat passé au statut `closed` peut encore être modifié via `PATCH` pendant **2 heures** après la clôture. Passé ce délai, le contrat est définitivement verrouillé (erreur **1052**).
 </Callout>
 
-Cette fenêtre permet de corriger d'éventuelles erreurs sur un contrat long terme qui vient tout juste d'arriver à échéance.
+Cette fenêtre permet de corriger d'éventuelles erreurs sur un contrat qui vient tout juste de se terminer. Pendant ces 2 heures, seule la date de fin du contrat (`end_date`) se modifie<SinceVersion v="2026-11-13">, ainsi que la date de fin de ses produits (`products.{cpid}.end_date`, sans autre champ dans `products`)</SinceVersion>. <UntilVersion v="2026-11-12">Un `PATCH` qui cite `products` sur un contrat `closed` est refusé en **1052**. </UntilVersion>Une `start_date`, à la racine ou d'un produit, est refusée en **1052** sur un contrat `closed`. Une `end_date` à la racine qui prolonge le contrat au-delà de l'heure de l'appel le **rouvre** : le contrat repasse `open` jusqu'à la nouvelle fin, avec les produits qui finissaient avec lui et ceux auxquels le même appel donne une fin future. <SinceVersion v="2026-11-13">Une fin de produit qui dépasse la fin du contrat le rouvre aussi (webhook `v2.contract.reopened`), sans déplacer les autres produits : voir [Prolonger un produit](#prolonger-un-produit). Un appel identique rejoué renvoie 200 sans rien changer, que le contrat soit ouvert ou fermé depuis moins de 2 heures ; la fin d'un produit déjà fermé se modifie pendant les 2 heures qui suivent la fin de ce produit, refusée au-delà (1344). </SinceVersion><UntilVersion v="2026-11-12">Le même appel rejoué (une entrée `{ "end_date": … }` seule) est refusé en **1331** sur un contrat ouvert (le produit est `closed`) et en **1052** sur un contrat fermé depuis moins de 2 heures. </UntilVersion>Au-delà de 2 heures, il est refusé en 1052.
 
 ## Modification d'un contrat
 
@@ -68,10 +68,11 @@ Les champs modifiables dépendent de l'état du contrat et du temps écoulé :
 
 | Champ | Modifiable si... |
 |-------|-----------------|
-| `start_date`, `end_date` | Contrat démarré depuis moins de 4 heures |
+| `start_date` | Contrat ouvert, démarré depuis moins de 4 heures (sinon 1050) |
+| `end_date`, `products.{cpid}.end_date` | Contrat ouvert, ou clôturé depuis moins de 2 heures (<UntilVersion v="2026-11-12">la fin du contrat seulement</UntilVersion><SinceVersion v="2026-11-13">la fin du contrat ou d'un produit</SinceVersion>), selon les règles de [Terminer un produit](#terminer-un-produit)<SinceVersion v="2026-11-13"> et, pour une prolongation, de [Prolonger un produit](#prolonger-un-produit)</SinceVersion> |
+| `products.{cpid}.start_date` | <SinceVersion v="2026-11-13">Contrat ouvert, produit `open`, selon les règles de [Modifier le début d'un produit](#modifier-le-début-dun-produit)</SinceVersion><UntilVersion v="2026-11-12">Réservé : refus **1338**</UntilVersion> |
 | `company`, `individual` | Contrat pas encore démarré (`start_date` dans le futur) |
 | `products` (remplacement) | Le produit concerné est en statut `open` |
-| Champs LLD après clôture | Contrat LLD clôturé depuis moins de 2 heures |
 
 ```bash
 PATCH /v2/contracts/{cid}
@@ -93,23 +94,322 @@ POST /v2/contracts/{cid}/products
 
 Ajoute un ou plusieurs produits au contrat existant.
 
-### Supprimer un produit
+### Supprimer (résilier) un produit
 
 ```bash
 DELETE /v2/contracts/{cid}/products
 ```
 
-Le corps de la requête contient les identifiants des produits à supprimer (`cpid`).
+Le corps de la requête contient les identifiants des produits à résilier (`cpid`), la raison et, si besoin, la date de résiliation.
 
 ```json
 {
-  "products": ["cpid_001", "cpid_002"]
+  "products": ["cpid_001", "cpid_002"],
+  "reason": "Le locataire a restitué le vélo.",
+  "end_date": "2026-04-02T14:00:00.000Z"
 }
 ```
 
+Le `DELETE` est une **résiliation** : le produit passe en `terminated` avec `end_date`, en `closed` sans. Si la date de résiliation (sans `end_date`, l'heure de l'appel) tombe dans les 4 heures suivant le début du contrat, il **annule** le produit (`cancel`, ni couvert ni facturé). Pour enregistrer l'heure réelle de retour d'un produit, utilisez plutôt un `PATCH` de fin : voir [Terminer un produit](#terminer-un-produit).
+
 ### Mettre à jour un produit
 
-Utilisez `PATCH /v2/contracts/{cid}` en passant l'objet `products` avec les modifications souhaitées. Le remplacement suit le mécanisme décrit ci-dessus (`has_been_replaced`).
+Utilisez `PATCH /v2/contracts/{cid}` en passant l'objet `products` avec les modifications souhaitées. Envoyer seulement `end_date` termine le produit (voir [Terminer un produit](#terminer-un-produit)) <SinceVersion v="2026-11-13"> ; une `end_date` après la fin du contrat le prolonge et `start_date` modifie son début (voir [Prolonger un produit, modifier son début](#prolonger-un-produit-modifier-son-début))</SinceVersion> ; modifier `user_name`, `product_marked` ou `internal_id` le remplace, selon le mécanisme décrit ci-dessus (`has_been_replaced`).
+
+## Terminer un produit
+
+Pour terminer un produit, envoyez `PATCH /v2/contracts/{cid}` avec `products.{cpid}.end_date`. Au-delà de 30 minutes dans le passé, l'appel est refusé en entier, sans ajustement : renvoyez une date acceptée (par exemple maintenant), sans `DELETE` (dans les 4 h après le début, il annule le contrat). Si la durée du produit est sous le minimum de son type (refus 1344 dont l'entrée du produit porte un message préfixé « 1002: », par exemple une LMD de moins d'un mois), résiliez le produit par `DELETE` avec `end_date` (statut `terminated`), à une date après le début du contrat, plus de 4 h après lui (sinon il l'annule), et avant sa fin. Si elle dépasse le maximum de son type, renvoyez une date dans la durée maximale. Raccourcir une période déjà facturée recalcule le montant facturé (voir [Facturation](#facturation)).
+
+```bash
+PATCH /v2/contracts/{cid}
+Content-Type: application/json
+
+{
+  "products": {
+    "cpB": { "end_date": "2026-04-01T11:28:00.000Z" }
+  }
+}
+```
+
+Tout utilisateur de l'API peut le faire, par clé partenaire comme par compte loueur, sur les produits de son périmètre.
+
+### Version de l'API
+
+La fin d'un produit par `PATCH` vaut pour toutes les versions. Cette page suit la version choisie dans le sélecteur ; les différences entre versions sont dans [Versions de l'API](/docs/guides/api-versions).
+
+<UntilVersion v="2026-11-12">
+
+<Callout type="info">
+Vous lisez les règles de la **version de base 2026-11-12**, celle de toute clé sans version choisie. La fin du contrat à la racine garde ses refus **1021**, **1001** et **1002**, sans marge de 30 minutes ; une fin de produit après la fin du contrat est refusée en **1342** ; la fin d'un produit `closed` est refusée en **1331** (en **1052** sur un contrat fermé).
+</Callout>
+
+</UntilVersion>
+
+<SinceVersion v="2026-11-13">
+
+<Callout type="info">
+Vous lisez les règles de la **version 2026-11-13**, choisie par l'en-tête `Tulip-Version: 2026-11-13` ou par la version de la clé. La marge de 30 minutes s'applique aussi à la fin du contrat à la racine ; ses refus sont rendus dans le **1344** ; une fin de produit après la fin du contrat prolonge le contrat ; la fin d'un produit `closed` se modifie pendant les 2 heures qui suivent sa fin.
+</Callout>
+
+</SinceVersion>
+
+### Ce qui change
+
+- **Seul ce produit change.** Les autres produits gardent leurs dates et leur statut.
+- **Une date passée ferme le produit** (`closed`), facturé sur sa durée réelle. **Une date future** le laisse `open` jusqu'à elle.
+- **La fin du contrat suit ses produits.** Elle ne change que si ce produit finissait le plus tard ; elle prend alors la fin la plus tardive de ses produits.
+- **Le dernier produit terminé ferme le contrat** : il passe en `closed`, facturé sur sa durée réelle, même dans les 4 heures suivant son début. Un `PATCH` de fin n'annule jamais un contrat (`cancel`) et ne le résilie jamais (`terminated`).
+- **La réponse** donne les dates (`start_date`, `end_date`) et le statut (`status`) de chaque produit, y compris avec `?preview=true`, qui n'enregistre rien.
+
+### Règles d'une date de fin
+
+<UntilVersion v="2026-11-12">
+
+La fin du contrat à la racine garde ses refus (1021, 1001, 1002), sans marge de 30 minutes. Règles d'une fin de produit :
+
+| Règle | Produit (`products.{cpid}.end_date`) |
+|-------|------|
+| Marge | Jusqu'à 30 minutes dans le passé |
+| Début | Strictement après le début du produit (refus **1341**) |
+| Fin du contrat | Ne dépasse pas la fin du contrat (celle envoyée à la racine dans le même appel, sinon l'actuelle) : refus **1342** |
+| Durée du type | Minimum et maximum ci-dessous, mesurés depuis le début du produit |
+| Statut | Un produit `terminated` (résilié, dont un produit sinistré) ne se modifie plus. Un produit `cancel`, `has_been_replaced` ou `closed` non plus : refus **1331** |
+
+</UntilVersion>
+
+<SinceVersion v="2026-11-13">
+
+| Règle | Produit (`products.{cpid}.end_date`) | Contrat (`end_date` à la racine) |
+|-------|------|------|
+| Marge | Jusqu'à 30 minutes dans le passé | Jusqu'à 30 minutes dans le passé |
+| Début | Strictement après le début du produit (règle du 1344) | Strictement après le début du contrat |
+| Fin du contrat | Ne dépasse pas une fin du contrat envoyée à la racine dans le même appel (règle du 1344) ; sans fin envoyée à la racine, une fin plus tardive prolonge le contrat | — |
+| Durée du type | Minimum et maximum ci-dessous, mesurés depuis le début du produit | Minimum et maximum ci-dessous, mesurés depuis le début du contrat |
+| Statut | Un produit `terminated` (résilié, dont un produit sinistré), `cancel` ou `has_been_replaced` ne se modifie plus (règle du 1344). Un produit `closed` se modifie pendant les 2 heures qui suivent sa fin | Contrat ouvert, ou fermé depuis moins de 2 heures (sinon **1052**) |
+
+</SinceVersion>
+
+Durées par type de contrat, appliquées à chaque produit<SinceVersion v="2026-11-13"> et au contrat</SinceVersion> :
+
+| Type | Minimum | Maximum |
+|------|---------|---------|
+| LCD | Aucun | 31 jours |
+| LMD | 1 mois plein | 12 mois |
+| LLD | 12 mois pleins | 60 mois |
+
+Le minimum se compte en mois calendaires pleins : une LMD commencée le 1er septembre ne peut pas finir avant le 1er octobre. Seuls les produits dont une date change sont contrôlés, et le contrat si sa durée change : un contrat qui contient déjà un produit hors de ces bornes reste modifiable.
+
+<Callout type="info">
+**Le `DELETE` n'est pas soumis au minimum de durée.** Sous le minimum du type, résiliez le produit par `DELETE /v2/contracts/{cid}/products` avec `end_date` (statut `terminated`) : la date est après le début du contrat, plus de 4 heures après lui (sinon le produit est annulé), et avant sa fin.
+</Callout>
+
+### Fin du contrat à la racine
+
+<UntilVersion v="2026-11-12">
+
+Une `end_date` à la racine du corps fixe la fin du contrat. Elle garde ses refus : une fin dans le passé est refusée en **1021**, même à −2 minutes, une fin avant le début en **1001**, une durée hors des bornes du type en **1002**. Les produits qui finissaient à l'ancienne fin du contrat prennent la nouvelle, quel que soit leur statut. Une clé partenaire qui envoie la fin du contrat et, dans le même appel, la fin d'un produit plus tardive que celle-ci est refusée en **1338**. La fin du contrat à la racine ne consomme pas le quota de résiliation de produits.
+
+</UntilVersion>
+
+<SinceVersion v="2026-11-13">
+
+Une `end_date` à la racine du corps fixe la fin du contrat.
+
+- La marge de 30 minutes dans le passé s'applique, comme à la fin d'un produit ; au-delà, refus **1344**, entrée `contract`.
+- Les formes de date libres que l'API devinait sont refusées en 1344 ; seules les formes ISO 8601 sont lues, à leur vraie valeur (la fraction de seconde comprise).
+- Les produits qui finissaient à l'ancienne fin du contrat prennent la nouvelle (prolongation ou raccourcissement), quel que soit leur statut ; un produit `cancel` ou `has_been_replaced` la suit sans contrôle. Ces produits sont désormais contrôlés (marge exceptée) comme une fin de produit, et le conflit ci-dessous est refusé.
+- En raccourcissant, les autres produits qui finiraient après la nouvelle fin y sont aussi ramenés, `open` comme `closed`, sauf un produit `cancel` ou `has_been_replaced`, qui garde sa fin ; un produit qui finit déjà avant la nouvelle fin garde aussi la sienne.
+- Un produit `terminated` ne se modifie plus : si la nouvelle fin le déplace (il finissait à l'ancienne fin du contrat) ou le ramène (il finirait après elle), l'appel est refusé en entier (**1344**, règle `Product <cpid> is terminated and cannot be modified.`).
+- Une clé partenaire qui envoie la fin du contrat et, dans le même appel, la fin d'un produit plus tardive que celle-ci est refusée en **1344** (règle `The end_date of product <cpid> cannot be later than the contract's end_date.`).
+- Une date donnée à un produit dans le même appel l'emporte, sauf conflit :
+  - si la nouvelle fin ne déplace qu'un produit et que l'appel lui donne une autre date, l'appel est refusé ;
+  - si un **autre** produit finit après la fin envoyée à la racine (il y serait ramené) et qu'un produit de l'appel reçoit une fin différente de celle de la racine, l'appel est refusé en entier, même si la racine déplace ou ramène plusieurs produits. L'entrée du produit qui reçoit cette autre fin porte la règle `The end_date of product <cpid> conflicts with the contract end_date.`
+- La fin du contrat à la racine compte au quota de résiliation de produits, une unité par produit ramené (voir [Quota](#quota)).
+
+Par exemple, un contrat dont le produit `cpG` finit le 10/06 et le produit `cpH` le 30/06 (fin du contrat) reçoit `end_date` = 20/06 à la racine et `products.cpG.end_date` = 15/06 : `cpH` finit après le 20/06, `cpG` reçoit une autre date que la racine, l'appel est refusé en **1344** avec une entrée `cpG`. Deux cas aux bords :
+
+- un produit `open`, `closed` ou `terminated` que la racine ne déplace pas et qui renvoie sa fin actuelle (dans l'exemple, `cpG` le 10/06) ne change pas : il n'est pas contrôlé et l'appel est accepté. Un produit que la racine déplace (dans l'exemple, `cpH`) et qui renvoie sa fin actuelle reçoit, lui, une autre fin que la racine : refus ;
+- la fin d'un autre produit se lit avant l'appel : si l'appel fixe aussi `cpH` à une date avant ou égale au 20/06, il finit toujours après le 20/06 au moment du contrôle et le refus est conservé. Envoyez alors seulement la fin du contrat, ou seulement la fin de chaque produit.
+
+</SinceVersion>
+
+### Refus en bloc (1344)
+
+Un appel dont un produit est refusé est refusé **en entier** : rien n'est enregistré. Les refus de dates de l'appel sont rendus dans une seule erreur **1344**, qui cite chaque produit refusé avec toutes ses règles enfreintes.<SinceVersion v="2026-11-13"> Le 1344 rend aussi les refus de la fin du contrat (entrée `contract`, quand sa fin ou sa durée est refusée) et ceux du début d'un produit (voir [Modifier le début d'un produit](#modifier-le-début-dun-produit)), à la place de 1341, 1342 et 1331.</SinceVersion><UntilVersion v="2026-11-12"> La fin du contrat à la racine garde ses propres codes (1021, 1001, 1002), et 1341, 1342 et 1331 restent rendus à part.</UntilVersion>
+
+```json
+{
+  "status": "error",
+  "type": "bad_request",
+  "message": "bad request",
+  "execution_id": "1234567890",
+  "error": {
+    "code": 1344,
+    "message": "The call was refused: see products.",
+    "products": [
+      {
+        "product": "cpP",
+        "rules": ["The end_date of product cpP must be after its start_date."]
+      },
+      {
+        "product": "cpQ",
+        "rules": [
+          "The end_date of product cpQ cannot be more than 30 minutes in the past.",
+          "1002: product cpQ would last more than the 12-month maximum of a LMD."
+        ]
+      },
+      {
+        "product": "contract",
+        "rules": ["1002: the contract would last more than the 12-month maximum of a LMD."]
+      }
+    ]
+  }
+}
+```
+
+<SinceVersion v="2026-11-13">Cet exemple suit la version 2026-11-13 (entrée `cpP` « after its start_date » et entrée `contract`). </SinceVersion><UntilVersion v="2026-11-12">À la version 2026-11-12, l'entrée `cpP` serait un refus **1341** à part et l'entrée `contract` n'existe pas : seule l'entrée `cpQ` est de cette version. </UntilVersion>`rules` est une liste de messages, sans code : une règle de durée (minimum ou maximum du type) commence par `1002:`. La correspondance avec les anciens codes est dans le [guide de gestion des erreurs](/docs/guides/error-handling#refus-des-dates-de-fin-1344).
+
+Restent à part, à toute version : **1052** (contrat fermé depuis plus de 2 heures), **1050** et **1000** (`start_date` à la racine), **1330** (produit absent du contrat), **1338** (date de fin envoyée avec un remplacement de produit) et **99888** (quota). Les refus d'un `PATCH /v2/contracts/{cid}` sont contrôlés dans l'ordre décrit dans [Ordre des refus](#ordre-des-refus). Le 1344 passe avant les autres contrôles des champs du corps : quand un appel contient à la fois un refus de dates et une erreur sur un autre champ du contrat ou de ses produits, seul le 1344 est rendu. Il masque notamment **1150**, **1151**, **1330**, **1331** (hors produit qui envoie `start_date`), **1332** à **1337**, **1338** et **1339** à **1343**, ainsi que les erreurs des autres champs envoyés (par exemple **1109**, **1410**). L'appel est refusé de toute façon, seul le code change ; une fois les dates corrigées, l'autre code est rendu s'il s'applique encore.
+
+<SinceVersion v="2026-11-13">Un appel identique rejoué renvoie 200 sans rien changer, y compris dans les 2 heures qui suivent la fermeture du contrat. </SinceVersion>Entre deux appels simultanés sur un même contrat, le dernier arrivé l'emporte.
+
+### Conduite après un refus
+
+| Refus | Que faire |
+|-------|-----------|
+| Marge de 30 minutes dépassée (`cannot be more than 30 minutes in the past`) | Renvoyez une date acceptée, par exemple maintenant. N'utilisez pas `DELETE` : dans les 4 heures suivant le début, il annule le contrat. |
+| Durée sous le minimum du type (message `1002: … less than the … minimum …`) | Résiliez le produit par `DELETE` avec `end_date` (statut `terminated`), à une date après le début du contrat, plus de 4 heures après lui, et avant sa fin. |
+| Durée au-dessus du maximum du type (message `1002: … more than the … maximum …`) | Renvoyez une date dans la durée maximale du type, sans `DELETE`. |
+| Fin d'un produit après la fin du contrat (<UntilVersion v="2026-11-12">**1342**</UntilVersion><SinceVersion v="2026-11-13">règle du 1344, seulement après une fin du contrat envoyée dans le même appel</SinceVersion>) | <UntilVersion v="2026-11-12">Renvoyez une date au plus tard à la fin du contrat.</UntilVersion><SinceVersion v="2026-11-13">Envoyez la fin du produit sans fin du contrat à la racine : le contrat s'étend (voir [Prolonger un produit](#prolonger-un-produit)).</SinceVersion> |
+| Produit `terminated`, `cancel` ou `has_been_replaced` | Le produit ne se modifie plus. Pour un produit `has_been_replaced`, terminez le produit qui le remplace (`replaced_by`). |
+| <SinceVersion v="2026-11-13">Conflit avec la fin du contrat, ou fin de produit plus tardive que la fin du contrat envoyée dans le même appel avec une clé partenaire (1344)</SinceVersion><UntilVersion v="2026-11-12">Fin de produit plus tardive que la fin du contrat envoyée dans le même appel avec une clé partenaire (**1338**)</UntilVersion> | Envoyez soit la fin du contrat, soit la fin de chaque produit, sans dates contradictoires. |
+
+### Facturation
+
+Raccourcir une période déjà facturée recalcule le montant facturé ; ce qui a déjà été payé ne change pas. Cela vaut pour toutes les versions.
+
+### Quota
+
+Sur une clé API, un `PATCH` qui raccourcit la fin d'un produit est soumis au quota de résiliation de produits, comme le `DELETE` : il consomme une unité par produit dont la nouvelle fin est avant sa fin actuelle. <SinceVersion v="2026-11-13">Les produits ramenés par une `end_date` à la racine comptent aussi. </SinceVersion><UntilVersion v="2026-11-12">La fin du contrat à la racine ne consomme rien. </UntilVersion>Une prolongation, un changement de date de début, un `PATCH` d'un autre champ et `?preview=true` ne consomment rien. Quota atteint : erreur **99888** (voir [Limites de requêtes](/docs/resources/rate-limits)).
+
+### Webhooks
+
+Quand le dernier produit est terminé, `v2.contract.updated` et `v2.contract.closed` sont émis. Leur ordre d'arrivée n'est pas garanti : ne dépendez pas de l'un pour traiter l'autre. Il en va de même pour `v2.contract.reopened` et `v2.contract.updated`, émis quand un contrat est rouvert<SinceVersion v="2026-11-13"> (voir [Prolonger un produit](#prolonger-un-produit))</SinceVersion>.
+
+### `DELETE` ou `PATCH` de fin ?
+
+Choisissez la méthode selon ce que vous déclarez :
+
+- **`PATCH` de fin** (`products.{cpid}.end_date`) : la durée réelle de la location. Le produit passe en `closed`, facturé sur sa durée réelle ; le contrat n'est jamais annulé.
+- **`DELETE`** (`/v2/contracts/{cid}/products` ou `/v2/contracts/{cid}`) : une résiliation. Le produit passe en `terminated` avec `end_date`, en `closed` sans ; si la date de résiliation (sans `end_date`, l'heure de l'appel) tombe dans les 4 heures suivant le début du contrat, il est annulé (`cancel`).
+
+| Statut | Obtenu par | Facturé ? | Couvert ? |
+|--------|-----------|-----------|-----------|
+| `closed` | Échéance, `PATCH` de fin, ou `DELETE` sans `end_date` appelé plus de 4 heures après le début du contrat | Oui, jusqu'à sa date de fin | Oui, jusqu'à sa date de fin |
+| `terminated` | `DELETE` avec une `end_date` plus de 4 heures après le début du contrat | Oui, jusqu'à sa date de résiliation | Oui, jusqu'à sa date de résiliation |
+| `cancel` | `DELETE` dont la date de résiliation (sans `end_date`, l'heure de l'appel) tombe dans les 4 heures suivant le début du contrat | Non | Non |
+
+## Prolonger un produit, modifier son début
+
+<UntilVersion v="2026-11-12">
+
+À la version de base 2026-11-12, un produit ne se prolonge pas au-delà de la fin du contrat et son début ne se modifie pas : fin d'un produit après la fin du contrat refusée en **1342**, début d'un produit réservé (**1338**), fin d'un produit `closed` refusée en **1331**, refus du début d'un produit en **1339**, **1340** et **1343**, produit d'un contrat fermé en **1052**. Pour prolonger un contrat, envoyez sa fin à la racine. Ces opérations sont ouvertes par la version 2026-11-13 : voir [Versions de l'API](/docs/guides/api-versions#migrer-vers-2026-11-13).
+
+</UntilVersion>
+
+<SinceVersion v="2026-11-13">
+
+
+Pour prolonger un produit, envoyez `PATCH /v2/contracts/{cid}` avec `products.{cpid}.end_date` postérieure à la fin du contrat : le contrat s'étend jusqu'à cette date, les autres produits ne bougent pas, dans la durée maximale de son type (LCD 31 jours, LMD 12 mois, LLD 60 mois) ; une fin de produit postérieure à la fin de contrat envoyée dans le même appel est refusée (1344, produit nommé). Le `DELETE` d'un produit reste possible sous la durée minimale (LMD, LLD) : seul le `PATCH` est refusé hors minimum et maximum ; avec `end_date` plus de 4 h après le début du contrat et avant la fin du contrat, le produit passe en `terminated`. Un produit fermé se prolonge pendant les 2 h qui suivent sa fin ; au-delà, l'appel est refusé : contactez le support Tulip. Pour corriger le début d'un produit, envoyez `products.{cpid}.start_date` : jusqu'à 30 minutes dans le passé, avant la fin du produit ; un produit déjà commencé ne se décale plus tard que dans les 4 h qui suivent son début. Le début du contrat suit le plus tôt des débuts. Si vous envoyez aussi `start_date` à la racine, la date du produit l'emporte pour ce produit ; si ce produit est le seul du contrat et que les deux dates diffèrent, l'appel est refusé (1344). Une fin de contrat antérieure à la fin d'un produit, envoyée avec une fin de produit différente, est refusée. Pour changer de vélo, ajoutez le nouveau produit puis retirez l'ancien. Un appel refusé l'est en entier, par **un seul 1344** qui liste toutes les règles enfreintes, produit par produit, avec une entrée `contract` quand le contrat est concerné ; rien n'est enregistré. Renvoyez des dates acceptées.
+
+
+### Prolonger un produit
+
+```bash
+PATCH /v2/contracts/{cid}
+Tulip-Version: 2026-11-13
+Content-Type: application/json
+
+{
+  "products": {
+    "cpG": { "end_date": "2026-07-15T18:00:00.000Z" }
+  }
+}
+```
+
+- **Le contrat s'étend.** Une `end_date` de produit postérieure à la fin du contrat prolonge le contrat jusqu'à elle. Les autres produits gardent leurs dates, y compris ceux qui finissaient à la fin du contrat. Prolonger le contrat par `end_date` à la racine déplace, lui, les produits qui finissaient à sa fin (voir [Fin du contrat à la racine](#fin-du-contrat-à-la-racine)).
+- **Durée maximale.** Le produit et le contrat restent dans la durée maximale de leur type : LCD 31 jours, LMD 12 mois, LLD 60 mois. Au-delà, refus **1344**, message de durée préfixé `1002:` dans l'entrée du produit (et dans l'entrée `contract` si la durée du contrat dépasse aussi).
+- **Fin du contrat envoyée dans le même appel.** Une fin de produit postérieure à la `end_date` envoyée à la racine du même appel est refusée (**1344**, règle `The end_date of product <cpid> cannot be later than the contract's end_date.`).
+- **Produit `closed`.** Sa fin se modifie pendant les **2 heures qui suivent sa fin** ; il redevient `open` si sa nouvelle fin est après l'heure de l'appel. Plus de 2 heures après sa fin, l'appel est refusé (**1344**, règle `Product <cpid> is closed for more than 2 hours and its end_date cannot be modified.`) : contactez le support Tulip.
+- **Contrat fermé.** Un contrat fermé depuis moins de 2 heures que la prolongation d'un produit dépasse est rouvert : les webhooks `v2.contract.reopened` et `v2.contract.updated` sont émis, sans ordre garanti entre eux ; ne dépendez pas de l'un pour traiter l'autre. Un contrat fermé depuis plus de 2 heures reste refusé en **1052**.
+- **Produit `terminated`, `cancel` ou `has_been_replaced`.** Il ne se modifie plus.
+- **Quota.** Une prolongation ne consomme pas le quota de résiliation de produits.
+
+### Modifier le début d'un produit
+
+```bash
+PATCH /v2/contracts/{cid}
+Tulip-Version: 2026-11-13
+Content-Type: application/json
+
+{
+  "products": {
+    "cpM": { "start_date": "2026-04-01T09:15:00.000Z" }
+  }
+}
+```
+
+| Règle | Début d'un produit (`products.{cpid}.start_date`) |
+|-------|------|
+| Marge | Jusqu'à 30 minutes dans le passé ; au-delà, refusé sans ajustement (`The start_date of product <cpid> cannot be more than 30 minutes in the past.`) |
+| Fenêtre de 4 heures | Un produit déjà commencé ne se décale plus tard que dans les 4 heures qui suivent son début initial, sans reprise après une correction (`The start_date of product <cpid> cannot be moved later more than 4 hours after its initial start_date.`). Un début futur se modifie librement dans les autres règles |
+| Fin | Toujours avant la fin du produit (`The start_date of product <cpid> must be before its end_date.`) |
+| Durée du type | Minimum et maximum du type, sur le produit et sur le contrat si sa durée change (message préfixé `1002:`) |
+| Contrat V1 | Un début ne s'avance pas sur un contrat à l'ancienne tarification (V1) : `The start_date of product <cpid> cannot be moved earlier: the contract uses the legacy pricing (V1).` |
+| Statut | Seul un produit `open` change de début. Produit `closed` : `The start_date of product <cpid> cannot be modified: the product is closed.` ; produit `terminated`, `cancel` ou `has_been_replaced` : refusé aussi |
+
+- **Le début du contrat suit le plus tôt des débuts** de ses produits, tous statuts compris : un début de produit avancé avant le début du contrat le fait reculer ; un début repoussé le fait avancer si aucun autre produit ne commence plus tôt.
+- **Un début égal au début actuel est sans effet** : la marge, la fenêtre de 4 heures et les durées ne sont pas contrôlées. Restent contrôlés le statut du produit (refus **1331** pour un produit `closed`, `cancel` ou `has_been_replaced`) et le conflit avec la `start_date` à la racine (ci-dessous).
+- **Avec `start_date` à la racine dans le même appel**, la date du produit l'emporte pour ce produit, même si elle égale l'ancien début du contrat ; les autres produits `open` qui commençaient au début du contrat prennent la date de la racine. Un début de produit antérieur à celui de la racine est accepté, et le contrat commence à ce début. Si le produit modifié est le seul produit du contrat (tous statuts comptés) et que les deux dates diffèrent, l'appel est refusé (**1344**, règle `The start_date of product <cpid> conflicts with the contract start_date.`).
+- **`start_date` à la racine.** Elle garde ses règles : refusée en **1050** dès que le contrat a commencé depuis plus de 4 heures, quelle que soit la date envoyée, sans ajustement, même quand tous les produits envoient leur propre début ; refusée en **1000** plus de 30 minutes dans le passé. Ces deux refus sont des erreurs à part, pas des entrées du 1344.
+- **Fin et début d'un même produit.** Avec `{ start_date, end_date }`, les règles de la fin se mesurent depuis le nouveau début. Sur un produit `closed`, `cancel` ou `has_been_replaced`, cet appel est refusé en **1331**.
+- **Fin avant le début d'origine du contrat.** Une fin de produit qui ne tombe pas après le début d'origine du contrat est refusée ; l'entrée du produit porte la règle `The end_date of product <cpid> must be after the original start_date of the contract (<date>).` (la date est le début d'origine du contrat), en plus de la règle `The end_date of product <cpid> must be after its start_date.` quand elle s'applique. Une fin du contrat à la racine dans ce cas est refusée dans l'entrée `contract` : `The end_date of the contract must be after the original start_date of the contract (<date>).`
+- **Contrat à l'ancienne tarification (V1).** Sur un contrat à l'ancienne tarification (V1), avancer le début d'un produit est refusé, que la date soit envoyée sur le produit (`products.{cpid}.start_date`) ou à la racine (`start_date`, qui avance les produits) : l'entrée du produit porte la règle `The start_date of product <cpid> cannot be moved earlier: the contract uses the legacy pricing (V1).` ; à la racine, une entrée par produit que la date avancerait. Repousser le début reste possible. Rien n'est enregistré.
+- **Quota.** Un changement de début ne consomme pas le quota de résiliation de produits, sauf si le même appel raccourcit la fin d'un produit.
+
+### Ordre des refus
+
+Les refus d'un `PATCH /v2/contracts/{cid}` sont contrôlés dans cet ordre ; seul le premier est rendu :
+
+1. **1052** : contrat fermé depuis plus de 2 heures, ou contrat fermé et champ autre qu'une date de fin ;
+2. **1050** : `start_date` à la racine, contrat commencé depuis plus de 4 heures ;
+3. **1000** : `start_date` à la racine plus de 30 minutes dans le passé ;
+4. **1331** : produit qui envoie `start_date` alors que son statut ne le permet pas, par exemple `{ start_date, end_date }` sur un produit `closed`, `cancel` ou `has_been_replaced` ;
+5. **1344** : tous les refus de dates de l'appel, en une seule erreur ;
+6. **99888** : quota de résiliation de produits.
+
+Le 1052 passe toujours avant les étapes 5 et 6 (1344, 99888). Sur un contrat refusé en 1052, une `start_date` à la racine peut être refusée par son propre contrôle (1050 ou 1000) à la place du 1052, comme une erreur sur un autre champ du corps : l'appel est refusé dans tous les cas.
+
+### Conduite après un refus
+
+| Refus | Que faire |
+|-------|-----------|
+| Durée au-dessus du maximum du type (`1002: … more than the … maximum …`) | Renvoyez une date dans la durée maximale du type. |
+| Durée sous le minimum du type (`1002: … less than the … minimum …`) | Le `PATCH` est refusé ; le `DELETE` d'un produit reste possible sous le minimum : résiliez le produit par `DELETE` avec `end_date`, plus de 4 heures après le début du contrat et avant sa fin (statut `terminated`) ; dans les 4 heures qui suivent le début du contrat, le produit passe en `cancel`. |
+| Produit fermé depuis plus de 2 heures | L'appel est refusé : contactez le support Tulip. |
+| Début plus de 30 minutes dans le passé | Renvoyez un début accepté, par exemple maintenant. |
+| Début repoussé plus de 4 heures après le début initial du produit | Le début ne se décale plus : contactez le support Tulip. |
+| Conflit entre la `start_date` à la racine et le début du seul produit | Envoyez soit la `start_date` à la racine, soit le début du produit. |
+| Début avancé sur un contrat à l'ancienne tarification (V1) | Le début ne s'avance pas : contactez le support Tulip. |
+| Fin avant le début d'origine du contrat | Renvoyez une fin après la date citée dans le message. |
+| Fin de produit après la fin du contrat envoyée dans le même appel | Envoyez soit la fin du contrat, soit la fin de chaque produit, sans dates contradictoires. |
+| Changement de produit (par exemple un autre vélo) | Ne modifiez pas le début : ajoutez le nouveau produit (`POST /v2/contracts/{cid}/products`), qui repart de zéro, puis retirez l'ancien (`DELETE /v2/contracts/{cid}/products`). Pour corriger l'heure d'un même vélo, modifiez son début. |
+
+### Facturation
+
+Une prolongation par la fin d'un produit se facture comme une prolongation du contrat. Quand le début d'un produit est repoussé sur une période déjà facturée, l'écart est déduit de la facturation suivante. Un début avancé se facture comme une prolongation.
+
+</SinceVersion>
 
 ## Prévisualisation
 
@@ -168,6 +468,22 @@ Contraintes sur `end_date` :
 - Ne peut pas dépasser la date de fin originale du contrat
 
 Pour plus de détails sur les codes d'erreur, consultez le [guide de gestion des erreurs](/docs/guides/error-handling).
+
+### Produit qui n'a pas commencé à la date de résiliation
+
+Une résiliation par `DELETE /v2/contracts/{cid}/products` ou `DELETE /v2/contracts/{cid}` a une date de résiliation : son `end_date`, sinon l'heure de l'appel. Un produit qui n'a pas encore commencé à cette date n'est pas résilié mais annulé, à toutes les versions de l'API :
+
+- **Le produit passe en `cancel`** : sa date de fin (`end_date`) devient égale à sa date de début (`start_date`). Il n'est ni couvert ni facturé.
+- **Il sort du prix du contrat** : le montant du contrat ne compte plus ce produit.
+- **Les produits déjà commencés** à la date de résiliation sont résiliés comme ci-dessus : `terminated` avec `end_date`, `closed` sans.
+- **Si aucun produit du contrat n'avait commencé**, le contrat passe lui aussi en `cancel`, comme un contrat résilié avant son début.
+
+**Webhooks** d'une résiliation du contrat (`DELETE /v2/contracts/{cid}`) :
+
+- **Au moins un produit avait commencé** : `v2.contract.updated` et `v2.contract.terminated` sont émis. Dans les deux, le contrat est `terminated` ; le produit commencé est `terminated` à la date de résiliation, le produit non commencé est `cancel`, sa fin égale à son début.
+- **Aucun produit n'avait commencé** : `v2.contract.updated` et `v2.contract.canceled` sont émis. Le contrat et ses produits sont `cancel`, comme pour un contrat résilié avant son début.
+
+L'ordre d'arrivée de ces deux webhooks n'est pas garanti : ne dépendez pas de l'un pour traiter l'autre.
 
 ## Renouvellement automatique (Tacite reconduction)
 
@@ -289,10 +605,13 @@ Les actions disponibles en masse sont :
 | **0 → 4h** après `start_date` | Suppression du contrat | Annulation (`cancel`) |
 | **> 4h** après `start_date` | Suppression du contrat | Résiliation (`terminated`, `reason` requis) |
 | **Dès que `start_date` est passée** | Modification `company` / `individual` | Bloquée (erreurs 1150/1151) |
-| **0 → 4h** après `start_date` | Modification `start_date` / `end_date` | Autorisée |
-| **> 4h** après `start_date` | Modification `start_date` / `end_date` | Bloquée (erreur 1050) |
-| **0 → 2h** après clôture | `PATCH` sur contrat `closed` | Autorisé |
-| **> 2h** après clôture | `PATCH` sur contrat `closed` | Bloqué |
+| **0 → 4h** après `start_date` | Modification `start_date` à la racine | Autorisée |
+| **> 4h** après `start_date` | Modification `start_date` à la racine | Bloquée (erreur 1050) |
+| **0 → 4h** après le début initial d'un produit commencé | `products.{cpid}.start_date` repoussé | <SinceVersion v="2026-11-13">Autorisé, jusqu'à 30 minutes dans le passé ; refusé au-delà de 4 h (1344)</SinceVersion><UntilVersion v="2026-11-12">Refusé (1338) : réservé</UntilVersion> |
+| **À tout moment**, contrat ouvert | Modification `end_date` / `products.{cpid}.end_date` | Autorisée jusqu'à 30 minutes dans le passé <SinceVersion v="2026-11-13"> ; une fin de produit après la fin du contrat prolonge le contrat</SinceVersion> |
+| **0 → 2h** après la fin d'un produit `closed` | `products.{cpid}.end_date` | <SinceVersion v="2026-11-13">Autorisé ; le produit redevient `open` si sa nouvelle fin est après l'heure de l'appel ; refusé au-delà de 2 h (1344)</SinceVersion><UntilVersion v="2026-11-12">Refusé (1331)</UntilVersion> |
+| **0 → 2h** après clôture | `PATCH` des dates de fin sur contrat `closed` | Autorisé ; une `end_date` à la racine qui prolonge le contrat au-delà de l'heure de l'appel le rouvre<SinceVersion v="2026-11-13">, une fin de produit qui dépasse la fin du contrat aussi</SinceVersion> |
+| **> 2h** après clôture | `PATCH` sur contrat `closed` | Bloqué (erreur 1052) |
 
 ## LCD courte durée (≤ 4 heures)
 
