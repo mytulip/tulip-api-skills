@@ -3179,7 +3179,47 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Error"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "execution_id": {
+                          "$ref": "#/components/schemas/ApiExecutionId"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "error"
+                          ]
+                        },
+                        "type": {
+                          "type": "string",
+                          "enum": [
+                            "bad_request"
+                          ]
+                        },
+                        "message": {
+                          "type": "string",
+                          "enum": [
+                            "bad request"
+                          ]
+                        },
+                        "error": {
+                          "$ref": "#/components/schemas/Error1230"
+                        }
+                      },
+                      "required": [
+                        "execution_id",
+                        "status",
+                        "type",
+                        "message",
+                        "error"
+                      ]
+                    }
+                  ]
                 }
               }
             }
@@ -3321,7 +3361,47 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Error"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "execution_id": {
+                          "$ref": "#/components/schemas/ApiExecutionId"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "error"
+                          ]
+                        },
+                        "type": {
+                          "type": "string",
+                          "enum": [
+                            "bad_request"
+                          ]
+                        },
+                        "message": {
+                          "type": "string",
+                          "enum": [
+                            "bad request"
+                          ]
+                        },
+                        "error": {
+                          "$ref": "#/components/schemas/Error1230"
+                        }
+                      },
+                      "required": [
+                        "execution_id",
+                        "status",
+                        "type",
+                        "message",
+                        "error"
+                      ]
+                    }
+                  ]
                 }
               }
             }
@@ -6267,7 +6347,8 @@
               "Pour les cas spéciaux, veuillez contacter tulip"
             ]
           }
-        }
+        },
+        "description": "Cas particulier nécessitant Tulip, dont un produit de plus de 15 000 € hors taxe sans grille de tarifs personnalisés couvrant sa valeur."
       },
       "Error1050": {
         "type": "object",
@@ -6878,6 +6959,25 @@
             ]
           }
         }
+      },
+      "Error1230": {
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "properties": {
+          "code": {
+            "type": "number",
+            "enum": [
+              1230
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "description": "La valeur hors taxe du produit dépasse le plafond de votre compte (15 000 par défaut). Le message est `value_excl must be less or equal to <plafond>`, où `<plafond>` est le plafond applicable."
       },
       "Error1330": {
         "type": "object",
@@ -8607,7 +8707,7 @@
       "ProductValueExcl": {
         "type": "number",
         "format": "decimal",
-        "description": "Prix du matériel en excluant les taxes",
+        "description": "Prix du matériel en excluant les taxes, en euros. Maximum : 15 000 par défaut ; au-delà du plafond de votre compte, l'erreur 1230 indique le plafond applicable.",
         "examples": [
           1000
         ]

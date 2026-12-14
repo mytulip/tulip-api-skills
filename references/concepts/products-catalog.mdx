@@ -118,7 +118,7 @@ Pour les règles complètes (intersection, union des options, exclusion high-tec
 ## Contraintes de valeur
 
 <Callout type="warn">
-**Valeur maximale : 15 000 EUR** — Le champ `value_excl` (valeur hors taxe) d'un produit ne peut pas dépasser 15 000 €. En cas de dépassement, l'API retourne l'erreur **1230**. Voir la [gestion des erreurs](/docs/guides/error-handling) pour plus de détails.
+**Valeur maximale : 15 000 EUR par défaut** — Le champ `value_excl` (valeur hors taxe) d'un produit ne peut pas dépasser le plafond de votre compte, 15 000 € par défaut. En cas de dépassement, l'API retourne l'erreur **1230**, qui indique le plafond applicable. Voir la [gestion des erreurs](/docs/guides/error-handling) pour plus de détails.
 </Callout>
 
 ## Champs d'un produit (catalogue)
@@ -132,7 +132,7 @@ Lorsque vous créez un produit dans le catalogue via `POST /products`, les champ
 | `uid` | string | Identifiant unique du produit dans votre système |
 | `product_type` | string | Type de produit (`bike`, `high-tech`, etc.) |
 | `title` | string | Titre / nom du produit |
-| `value_excl` | number | Valeur hors taxe en euros (max 15 000) |
+| `value_excl` | number | Valeur hors taxe en euros (maximum : plafond du compte, 15 000 par défaut) |
 | `data.product_subtype` | string | Sous-type du produit (voir listes ci-dessus) |
 | `data.brand` | string | Marque du produit |
 | `data.model` | string | Modèle du produit |

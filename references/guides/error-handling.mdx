@@ -55,7 +55,7 @@ Ces erreurs surviennent lors de l'appel de création d'un contrat.
 | 1019 | `Options for breakage and theft are required to create a contract.` | Les options casse/vol sont manquantes (variante). |
 | 1020 | `Options for breakage and theft are required to create a contract, including whether the insured is a company or an individual.` | Spécifiez les options casse/vol et le type d'assuré. |
 | 1021 | `The end_date cannot be in the past.` | La date de fin doit être dans le futur.<SinceVersion v="2026-11-13"> Sur `PATCH /v2/contracts/{cid}`, ce refus est une règle du [1344](#refus-des-dates-de-fin-1344), avec une marge de 30 minutes dans le passé.</SinceVersion><UntilVersion v="2026-11-12"> Sur `PATCH /v2/contracts/{cid}`, une fin du contrat à la racine à −2 minutes est refusée en 1021, sans marge.</UntilVersion> |
-| 1022 | `For special cases, please contact Tulip.` | Ce cas particulier nécessite une intervention manuelle de Tulip. |
+| 1022 | `For special cases, please contact Tulip.` | Ce cas particulier nécessite une intervention manuelle de Tulip, dont un produit de plus de 15 000 € sans tarif personnalisé couvrant sa valeur. |
 
 ---
 
@@ -130,7 +130,7 @@ Erreurs lors de l'ajout de produits à un contrat.
 | 1227 | `value_excl must be positive` | La valeur HT doit être strictement positive. |
 | 1228 | `brand is required to create this contract` | Le champ `brand` (marque) est obligatoire. |
 | 1229 | `model is required to create this contract` | Le champ `model` (modèle) est obligatoire. |
-| 1230 | `value_excl must be less or equal to 15000` | La valeur HT ne doit pas dépasser 15 000. |
+| 1230 | `value_excl must be less or equal to <plafond>` | La valeur HT ne doit pas dépasser le plafond de votre compte pour ce type de produit (15 000 par défaut). |
 
 <Callout type="info">
 Le code **1220** est partagé par plusieurs types de produits (vélo, sports d'hiver, sports nautiques, événement, petit outillage). Le message retourné précise le type concerné.
@@ -332,6 +332,7 @@ Erreurs liées aux opérations sur l'endpoint `/products` (création, lecture, m
 | 4020 | `You do not have permission to create this product_type.` | Votre compte n'a pas les droits pour ce type de produit. |
 | 4021 | `The value_excl must be positive.` | La valeur HT doit être strictement positive. |
 | 4022 | `The purchased_date must be a date.` | Le champ `purchased_date` doit être une date valide. |
+| 1230 | `value_excl must be less or equal to <plafond>` | La valeur HT ne doit pas dépasser le plafond de votre compte pour ce type de produit (15 000 par défaut). |
 
 #### Mise à jour de produit (4100–4104)
 
@@ -342,6 +343,7 @@ Erreurs liées aux opérations sur l'endpoint `/products` (création, lecture, m
 | 4102 | `The description must be a string.` | Le champ `description` doit être une chaîne de caractères. |
 | 4103 | `The title must be a string.` | Le champ `title` doit être une chaîne de caractères. |
 | 4104 | `The purchased_date must be a date.` | Le champ `purchased_date` doit être une date valide. |
+| 1230 | `value_excl must be less or equal to <plafond>` | La valeur HT ne doit pas dépasser le plafond de votre compte pour ce type de produit (15 000 par défaut). |
 
 #### Lecture de produit (4200)
 
